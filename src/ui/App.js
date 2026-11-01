@@ -3,6 +3,7 @@
  * 它不实现业务规则（在 domain 层），也不直接写存储（在 data 层）。
  */
 import { createPlanStore } from "../data/planStore.js";
+import { CALENDAR_REFRESH_MS } from "../config.js";
 import { createViewState, resolveTheme, nextTheme } from "../state/viewState.js";
 import { serializeArchive, parseArchive } from "../data/archive.js";
 import { buildDayView, summarize } from "../domain/schedule.js";
@@ -18,6 +19,7 @@ import { renderColophon } from "./views/colophon.js";
 import { createPlanDialog, suggestSlot } from "./views/planDialog.js";
 import { renderSticky, captureStickyCaret, restoreStickyCaret } from "./views/sticky.js";
 import { createWasteDialog } from "./views/wasteDialog.js";
+import { createCalendarDialog } from "./views/calendarDialog.js";
 import { inkFor } from "../domain/note.js";
 
 const REGION_IDS = ["tools", "band", "summary", "rail", "ledger", "colophon", "sticky"];
@@ -39,15 +41,24 @@ export function createApp(options) {
   const dialogRoot = doc.getElementById("dialog-root") || doc.body;
 
   const noteStore = opts.noteStore || null;
+  const calendarStore = opts.calendarStore || null;
+  let calendarBusy = false;
   const wasteDialog = createWasteDialog({
     document: doc,
     onAction: function (action, id) { handleWasteAction(action, id); }
+  });
+  const calendarDialog = createCalendarDialog({
+    document: doc,
+    store: calendarStore,
+    onBusy: function (busy) { calendarBusy = !!busy; render(); },
+    onFeedback: function (text) { setNotice(text); }
   });
 
   let pendingDelete = null;
   let notice = null;
   let noticeTimer = null;
   let tickTimer = null;
+  let calendarTimer = null;
 
   const dialog = createPlanDialog({ document: doc, onSubmit: savePlan });
 
@@ -77,7 +88,8 @@ export function createApp(options) {
   function buildContext() {
     const view = viewState.get();
     const plans = store.getPlans();
-    const dayView = buildDayView({ plans: plans, dateKey: view.date, filter: view.filter, now: clock() });
+    const events = calendarStore ? calendarStore.occurrencesOn(view.date) : [];
+    const dayView = buildDayView({ plans: plans, events: events, dateKey: view.date, filter: view.filter, now: clock() });
     return Object.assign({}, dayView, {
       view: view,
       theme: resolveTheme(view.theme, prefersDark()),
@@ -87,7 +99,8 @@ export function createApp(options) {
       storage: opts.status ? opts.status.get() : null,
       notice: notice,
       totalPlans: plans.length,
-      sticky: noteStore ? noteStore.get() : null
+      sticky: noteStore ? noteStore.get() : null,
+      calendars: calendarStore ? { list: calendarStore.list(), busy: calendarBusy } : null
     });
   }
 
@@ -249,7 +262,8 @@ export function createApp(options) {
       const snap = noteStore.get();
       noteStore.setColor(snap.currentId, node.dataset.color);
     },
-    "open-waste": function () { if (noteStore) wasteDialog.open(noteStore.get().waste); }
+    "open-waste": function () { if (noteStore) wasteDialog.open(noteStore.get().waste); },
+    "open-calendar": function () { if (calendarStore) calendarDialog.open(); }
   };
 
   function onClick(event) {
@@ -299,6 +313,7 @@ export function createApp(options) {
   function start() {
     dialogRoot.appendChild(dialog.element);
     if (noteStore) dialogRoot.appendChild(wasteDialog.element);
+    if (calendarStore) dialogRoot.appendChild(calendarDialog.element);
 
     const media = win && typeof win.matchMedia === "function"
       ? win.matchMedia("(prefers-color-scheme: dark)")
@@ -312,6 +327,10 @@ export function createApp(options) {
     store.subscribe(function () { pendingDelete = null; render(); });
     viewState.subscribe(function () { pendingDelete = null; render(); });
     if (noteStore) noteStore.subscribe(function () { render(); });
+    if (calendarStore) calendarStore.subscribe(function () {
+      if (calendarDialog.isOpen()) calendarDialog.refresh();
+      render();
+    });
   // 数据保存状态变化时重画页脚（保存中 / 已保存 / 保存失败）
   if (opts.status && typeof opts.status.subscribe === "function") {
     opts.status.subscribe(function () { render(); });
@@ -328,11 +347,20 @@ export function createApp(options) {
     render();
     // 每分钟重画一次，「现在」提示与进行中高亮会自己跟上时间。
     tickTimer = setInterval(function () { render(); }, 60000);
+    // 定期补抓订阅（只刷过期的）；窗口关了就随进程一起停，不留后台。
+    if (calendarStore) {
+      calendarTimer = setInterval(function () {
+        calendarStore.refreshAll(true).then(function (r) {
+          if (r && r.attempted) setNotice("日历自动刷新：成功 " + r.ok + " 个" + (r.failed ? "，失败 " + r.failed + " 个" : ""));
+        });
+      }, CALENDAR_REFRESH_MS);
+    }
     return api;
   }
 
   function stop() {
     if (tickTimer) clearInterval(tickTimer);
+    if (calendarTimer) clearInterval(calendarTimer);
     if (noticeTimer) clearTimeout(noticeTimer);
     doc.removeEventListener("click", onClick);
     doc.removeEventListener("change", onChange);
@@ -347,8 +375,10 @@ export function createApp(options) {
     store: store,
     viewState: viewState,
     noteStore: noteStore,
+    calendarStore: calendarStore,
     dialog: dialog,
-    wasteDialog: wasteDialog
+    wasteDialog: wasteDialog,
+    calendarDialog: calendarDialog
   };
   return api;
 }

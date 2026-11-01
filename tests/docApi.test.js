@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createDocStore } from "../src/data/docStore.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PORT = 5401;
@@ -94,4 +95,70 @@ test("第二次写入留下 .bak，临时文件不残留", async function () {
     assert.equal(bak.notes[0].text, "v1");
     assert.equal(existsSync(join(dir, "StickyNote.json.tmp")), false);
   });
+});
+
+// 客户端 docStore：服务端答了就以服务端为准，本地兜底不能冒充数据
+function memStorage(init) {
+  const map = new Map(Object.entries(init || {}));
+  return {
+    map: map,
+    getItem: function (k) { return map.has(k) ? map.get(k) : null; },
+    setItem: function (k, v) { map.set(k, String(v)); },
+    removeItem: function (k) { map.delete(k); }
+  };
+}
+
+test("服务端返回空文档时不读本地兜底，并清掉历史阴影", async function () {
+  const key = "planora/doc/calendars";
+  const storage = memStorage({ [key]: JSON.stringify({ calendars: [{ id: "ghost", name: "旧会话残留" }] }) });
+  const calls = [];
+  const store = createDocStore({
+    name: "calendars",
+    storage: storage,
+    debounceMs: 0,
+    request: function (method, path, body) {
+      calls.push(method + " " + path + " " + JSON.stringify(body));
+      return Promise.resolve({ ok: true, json: { ok: true, doc: null } });
+    }
+  });
+  const doc = await store.load();
+  assert.equal(doc, null, "服务端说没有，就不该冒出兜底里的数据");
+  assert.equal(storage.getItem(key), null, "本地阴影应被清掉");
+
+  store.set({ calendars: [{ id: "c1", name: "课程表" }] });
+  await sleep(30);
+  const put = calls.find(function (c) { return c.indexOf("PUT") === 0; });
+  assert.ok(put && /课程表/.test(put), "改动要写穿到服务端: " + calls.join(" | "));
+  assert.equal(storage.getItem(key), null, "写穿成功就不该再留本地副本");
+});
+
+test("连不上服务端时才退回本地兜底（file:// 场景不丢功能）", async function () {
+  const key = "planora/doc/sticky";
+  const doc = { format: "planora-notes/v1", current: "n1", notes: [{ id: "n1", text: "离线贴" }] };
+  const storage = memStorage({ [key]: JSON.stringify(doc) });
+  const store = createDocStore({
+    name: "sticky",
+    storage: storage,
+    request: function () { return Promise.resolve({ ok: false, error: "http-0" }); }
+  });
+  const loaded = await store.load();
+  assert.deepEqual(loaded, doc);
+
+  const never = createDocStore({ name: "sticky", storage: storage });
+  assert.deepEqual(await never.load(), doc, "没有 request 时直接读本地");
+});
+
+test("服务端写失败时留在本地，别让数据凭空消失", async function () {
+  const key = "planora/doc/waste";
+  const storage = memStorage();
+  const store = createDocStore({
+    name: "waste",
+    storage: storage,
+    debounceMs: 0,
+    request: function () { return Promise.resolve({ ok: false, error: "http-500" }); }
+  });
+  await store.load();
+  store.set({ items: [{ id: "w1", text: "别丢" }] });
+  await sleep(30);
+  assert.equal(JSON.parse(storage.getItem(key)).items[0].text, "别丢");
 });

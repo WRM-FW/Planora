@@ -17,17 +17,39 @@ export function isFileProtocol(win) {
 }
 
 /** fetch 包装：永远 resolve，把失败也变成 { ok:false }，调用方不用写 try。 */
+/**
+ * Chrome 对 keepalive 请求体有 64 KB 的硬上限（按 UTF-8 字节算，所有在飞的 keepalive 请求合起来算）。
+ * 超了不会报错，只会让请求悄悄卡住不完成 —— 日历缓存和计划多了以后就是这个体量，
+ * 所以只在「确定放得下」时才用 keepalive，否则老老实实发普通请求。
+ * 注意不能拿 string.length 当字节数：中文一个字是 1 个 code unit 但 3 个 UTF-8 字节。
+ */
+const KEEPALIVE_BUDGET_BYTES = 60 * 1024;
+const byteCounter = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+
+function utf8Bytes(text) {
+  if (byteCounter) return byteCounter.encode(text).length;
+  return text.length * 3;   // 兜底：按最坏情况估，宁可少用 keepalive
+}
+
 export function makeRequest(fetchImpl) {
   return function (method, path, body) {
     const init = { method: method, cache: "no-store" };
     if (body !== null && body !== undefined) {
       init.headers = { "Content-Type": "application/json" };
       init.body = JSON.stringify(body);
-      // 页面随时可能被关掉：让这次写入变成「即使页面没了也要送完」的请求
-      init.keepalive = true;
+      // 页面随时可能被关掉：小请求让它是「即使页面没了也要送完」；大请求强行走会卡死，宁可放弃这个保证。
+      init.keepalive = utf8Bytes(init.body) <= KEEPALIVE_BUDGET_BYTES;
     }
     return fetchImpl(path, init).then(function (res) {
-      if (!res || !res.ok) return { ok: false, error: "http-" + ((res && res.status) || 0) };
+      if (!res || !res.ok) {
+        // 非 2xx 也要把服务端的说明读出来：状态码本身（http-502）对用户没有意义，
+        // 「网络不可达 / 远端返回 404 / 请求体过大」这些才是能照着排查的话。
+        return Promise.resolve(res && res.json ? res.json() : null).then(function (json) {
+          return { ok: false, error: (json && json.error) || "http-" + ((res && res.status) || 0) };
+        }, function () {
+          return { ok: false, error: "http-" + ((res && res.status) || 0) };
+        });
+      }
       return res.json().then(function (json) { return { ok: true, json: json }; }, function () {
         return { ok: false, error: "bad-json" };
       });
@@ -107,6 +129,7 @@ export async function openBackend(options) {
   const migrated = browserStorage.getItem(MIGRATED_KEY) === "1";
   const decision = decideBootstrap({
     serverKeys: loaded.keys,
+    serverSavedAt: loaded.savedAt,
     shadow: parseObject(browserStorage.getItem(SHADOW_KEY)),
     legacy: collectLegacy(browserStorage),
     migrated: migrated
@@ -128,7 +151,10 @@ export async function openBackend(options) {
       }
     },
     onShadow: function (snapshot) {
-      try { browserStorage.setItem(SHADOW_KEY, JSON.stringify(snapshot)); } catch (e) { /* 暂存失败也不阻断 */ }
+      // 盖上时间：下次启动要和文件里的 savedAt 比新旧，不能让老影子盖掉新档
+      try {
+        browserStorage.setItem(SHADOW_KEY, JSON.stringify(Object.assign({ at: new Date().toISOString() }, snapshot)));
+      } catch (e) { /* 暂存失败也不阻断 */ }
     }
   });
 

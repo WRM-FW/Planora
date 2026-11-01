@@ -16,6 +16,11 @@ build/
 # 便利贴的废纸篓是运行时才生成的（第一次撕下便签时），仓库不带样本
 data/Wastebasket.json
 
+# 日历订阅与窗口状态都是本机运行期才产生的：Calendars.json 里带着订阅地址（含发布令牌，
+# 公开出去等于把你的课程表地址贴给所有人），WindowState.json 是你这台机器的窗口几何。
+data/Calendars.json
+data/WindowState.json
+
 # 发布包由 node tools/make-release.mjs 生成，默认落在工程旁的 releases/（本仓库之外），
 # 通过 GitHub Release 分发，不进 git。
 /releases/

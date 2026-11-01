@@ -103,6 +103,30 @@ export function planCard(item, ctx) {
   ]);
 }
 
+/** 外部日历事件卡片：只读，带来源色标与日历名，不给编辑/删除/完成按钮。 */
+export function eventCard(item) {
+  const plan = item.plan;
+  const where = plan.location ? " · " + plan.location : "";
+  const classes = ["plan", "plan--event"];
+  if (item.isNow) classes.push("is-now");
+  if (item.isPast) classes.push("is-past");
+  return el("li", { class: classes.join(" "), attrs: { style: "--ev-color:" + (plan.calendarColor || "var(--ink-sky)") } }, [
+    el("span", { class: "plan__ink", attrs: { "aria-hidden": "true" } }),
+    el("span", { class: "plan__eventmark", attrs: { "aria-hidden": "true", title: "来自外部日历" } }, [icon("clock", { size: 15 })]),
+    el("div", { class: "plan__body" }, [
+      el("div", { class: "plan__top" }, [
+        el("span", { class: "plan__time", text: plan.start + " – " + plan.end }),
+        el("span", { class: "badge badge--source", text: plan.calendarName || "外部日历" })
+      ]),
+      el("h3", { class: "plan__title", text: plan.title }),
+      el("p", { class: "plan__meta", text: formatDuration(item.duration) + where })
+    ]),
+    el("div", { class: "plan__actions" }, [
+      el("span", { class: "plan__readonly", text: "日历事件 · 只读" })
+    ])
+  ]);
+}
+
 function emptyArt() {
   return svgEl("svg", {
     class: "empty__art",
@@ -149,10 +173,17 @@ export function renderLedger(ctx) {
     ? (ctx.view.filter === "all" ? ctx.stats.total + " 条" : ctx.visible.length + " / " + ctx.stats.total + " 条")
     : "空";
 
+  // 外部事件按计划一样按时间穿插进列表；「已完成」筛选下不出现（它们没有完成态）
+  const events = ctx.view.filter === "done" ? [] : (ctx.events || []);
+  const merged = ctx.visible.map(function (o) { return { item: o, event: false }; })
+    .concat(events.map(function (o) { return { item: o, event: true }; }))
+    .sort(function (a, b) { return a.item.start - b.item.start; });
+
   let body;
-  if (!ctx.hasPlans) body = emptyState(ctx, false);
-  else if (!ctx.visible.length) body = emptyState(ctx, true);
-  else body = el("ul", { class: "plans" }, ctx.visible.map(function (item) { return planCard(item, ctx); }));
+  if (!merged.length) body = emptyState(ctx, ctx.hasPlans && !ctx.visible.length);
+  else body = el("ul", { class: "plans" }, merged.map(function (row) {
+    return row.event ? eventCard(row.item) : planCard(row.item, ctx);
+  }));
 
   return el("section", { class: "panel panel--ledger" }, [
     el("header", { class: "panel__head" }, [

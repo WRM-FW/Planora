@@ -132,6 +132,12 @@ function decorate(occurrence, dateKey, clockMinutes, isToday) {
  * 当日视图模型。
  * @param {{plans: Array, dateKey: string, filter?: string, now?: Date, window?: object}} input
  */
+/**
+ * 当日视图模型。
+ * src.events 是「外部日历事件」（已按当天 + 显示开关筛好），它们与原生计划一起排版
+ * （时间轴不能重叠），但统计、筛选计数、空状态一律只算原生计划 ——
+ * 订阅数据不参与 Planora 自己的完成度语义，也不该被误当成可编辑任务。
+ */
 export function buildDayView(input) {
   const src = input || {};
   const plans = src.plans || [];
@@ -146,13 +152,22 @@ export function buildDayView(input) {
     return decorate(o, dateKey, clock, isToday);
   });
 
-  const packed = packLanes(all);
-  const window_ = computeWindow(packed.items, src.window);
-  const laneCount = packed.laneCount;
+  const events = sortOccurrences((src.events || []).map(function (plan) {
+    return { id: plan.id, plan: plan, dateKey: dateKey, status: "todo", isRepeat: false, isEvent: true };
+  })).map(function (o) {
+    return decorate(o, dateKey, clock, isToday);
+  });
 
+  // 两种来源合在一起排泳道，视觉上才不会互相盖住；排完再各自发回。
+  const packed = packLanes(all.concat(events));
   const laneById = {};
   packed.items.forEach(function (item) { laneById[item.id] = item.lane; });
+  const laneCount = packed.laneCount;
+
   const decorated = all.map(function (o) {
+    return Object.assign({}, o, { lane: laneById[o.id] || 0, laneCount: laneCount });
+  });
+  const decoratedEvents = events.map(function (o) {
     return Object.assign({}, o, { lane: laneById[o.id] || 0, laneCount: laneCount });
   });
 
@@ -169,12 +184,14 @@ export function buildDayView(input) {
     isToday: isToday,
     all: decorated,
     visible: visible,
+    events: decoratedEvents,
     laneCount: laneCount,
     stats: summarize(decorated),
     counts: countByFilter(decorated),
-    window: window_,
+    window: computeWindow(decorated.concat(decoratedEvents), src.window),
     clock: { minutes: clock, label: formatClock(now) },
     hasPlans: decorated.length > 0,
+    hasEvents: decoratedEvents.length > 0,
     current: current
   };
 }

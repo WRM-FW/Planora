@@ -22,13 +22,28 @@ export function decideBootstrap(input) {
   }
   const server = pick(keys);
   if (server[DATA_KEY]) return { source: "server", keys: {} };
-  const shadow = pick(o.shadow);
-  if (shadow[DATA_KEY]) return { source: "shadow", keys: shadow };
-  if (!o.migrated) {
+  // 文件存在（哪怕计划已被清空）就说明这台机器的数据在文件里。
+  // 这时候再拿浏览器里的影子/老键来「救」，用户删干净的计划会原地复活。
+  // 只有从没写过档（首次启动 / 换了数据目录）的情况才允许搬迁。
+  const hasArchive = !!o.serverSavedAt;
+  const shadowDoc = o.shadow;
+  const shadow = pick(shadowDoc);
+  if (shadow[DATA_KEY] && (!hasArchive || newerThan(shadowDoc && shadowDoc.at, o.serverSavedAt))) {
+    return { source: "shadow", keys: shadow };
+  }
+  if (!o.migrated && !hasArchive) {
     const legacy = pick(o.legacy);
     if (legacy[DATA_KEY]) return { source: "legacy", keys: legacy };
   }
-  return { source: "fresh", keys: {} };
+  return { source: hasArchive ? "empty" : "fresh", keys: {} };
+}
+
+/** a 是否比 b 新；任一方读不出时间就当旧，宁可不动文件里的数据。 */
+function newerThan(a, b) {
+  const ta = Date.parse(a);
+  const tb = Date.parse(b);
+  if (!Number.isFinite(ta) || !Number.isFinite(tb)) return false;
+  return ta > tb;
 }
 
 /** 保存状态：订阅式的小状态机，页脚据此显示「保存中 / 已保存 / 保存失败」。 */

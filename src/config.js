@@ -5,7 +5,7 @@
 
 export const APP_NAME = "Planora";
 export const APP_NAME_LATIN = "PLANORA";
-export const APP_VERSION = "1.1.3";
+export const APP_VERSION = "1.2.0";
 
 /** localStorage 键。数据与视图偏好分开存，清视图不会丢数据。 */
 export const DATA_KEY = "planora/plans/v1";
@@ -22,7 +22,18 @@ export const STORE_API = "/api/store";
 /** 便利贴：整份文档接口，服务端分别落盘 data\StickyNote.json 与 data\Wastebasket.json。 */
 export const STICKY_DOC = "sticky";
 export const WASTE_DOC = "waste";
+export const CALENDARS_DOC = "calendars";
+export const WINDOW_DOC = "window";
 export function docApi(name) { return "/api/doc/" + name; }
+
+/** 日历订阅：抓取由本机服务代跑一次（页面在 WebView2 里，跨站抓不到）。 */
+export const CALENDAR_FETCH_API = "/api/calendar/fetch";
+/** 自动刷新间隔：启动后每隔这么久检查一次有没有到期的订阅（仅窗口开着时）。 */
+export const CALENDAR_REFRESH_MS = 30 * 60 * 1000;
+/** 距上次同步超过这个时长就算「过期」，启动时自动补一次。 */
+export const CALENDAR_STALE_MS = 6 * 60 * 60 * 1000;
+/** 新建日历时轮流分配的显示颜色，和丝印调色板同一系。 */
+export const CALENDAR_PALETTE = ["#2F6E8E", "#E8553D", "#F2B134", "#7FB3C8", "#83D754", "#C7B8E0"];
 /** 便利贴可选油墨（丝印调色板里的色）；最后一项「自定义」交给取色器。 */
 export const NOTE_COLORS = [
   { id: "amber", label: "琥珀", value: "#F2B134" },

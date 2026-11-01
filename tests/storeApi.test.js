@@ -130,3 +130,46 @@ test("数据文件损坏时会隔离备份，并从头开始", async function ()
     assert.ok(files.some(function (f) { return f.indexOf(".corrupt-") >= 0; }), "应该留下 .corrupt 备份");
   });
 });
+
+/* ---------- makeRequest 的 keepalive 上限（回归：大文档 PUT 会静默卡住） ---------- */
+
+import { makeRequest } from "../src/data/backend.js";
+
+test("小请求用 keepalive，超过 64KB 预算的大请求改用普通请求", async function () {
+  const seen = [];
+  const fakeFetch = function (path, init) {
+    seen.push({ path: path, keepalive: init.keepalive, bytes: new TextEncoder().encode(init.body || "").length });
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ ok: true }); } });
+  };
+  const request = makeRequest(fakeFetch);
+
+  await request("PUT", "/api/doc/sticky", { keys: { a: "x" } });
+  assert.equal(seen[0].keepalive, true, "小请求应当用 keepalive");
+
+  // 中文一个字 1 个 code unit 但 3 个 UTF-8 字节：拿 length 判断会漏，这里专门盯住这点
+  const big = { notes: [{ id: "n1", text: "字".repeat(30000), color: "#f2b134" }] };
+  await request("PUT", "/api/doc/calendars", big);
+  assert.ok(seen[1].bytes > 64 * 1024, "构造的载荷确实要超过 64KB，实际 " + seen[1].bytes + " 字节");
+  assert.equal(seen[1].keepalive, false, "超限请求不能带 keepalive，否则浏览器会静默不发");
+});
+
+test("非 2xx 响应要带回服务端写的错误说明，而不是光秃秃的 http-502", async function () {
+  const fakeFetch = function () {
+    return Promise.resolve({
+      ok: false, status: 502,
+      json: function () { return Promise.resolve({ ok: false, error: "网络不可达：getaddrinfo ENOTFOUND" }); }
+    });
+  };
+  const r = await makeRequest(fakeFetch)("POST", "/api/calendar/fetch", { url: "https://x.invalid" });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /网络不可达/, "应当透传服务端的可读错误");
+});
+
+test("非 2xx 且响应体不是 JSON 时退回状态码", async function () {
+  const fakeFetch = function () {
+    return Promise.resolve({ ok: false, status: 500, json: function () { return Promise.reject(new Error("not json")); } });
+  };
+  const r = await makeRequest(fakeFetch)("PUT", "/api/store", { keys: {} });
+  assert.equal(r.ok, false);
+  assert.equal(r.error, "http-500");
+});

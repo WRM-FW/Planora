@@ -17,11 +17,17 @@ import { createFileStore, createDocStore } from './tools/store-file.mjs';
 export const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
 export const DEFAULT_PORT = 5173;
 
-/** 文档接口白名单：URL 里的名字 → 程序目录 data\ 下的文件名。只认这两个。 */
+/** 文档接口白名单：URL 里的名字 → 程序目录 data\ 下的文件名。只认这几个。 */
 export const DOC_FILES = {
   sticky: 'StickyNote.json',
-  waste: 'Wastebasket.json'
+  waste: 'Wastebasket.json',
+  calendars: 'Calendars.json',
+  window: 'WindowState.json'
 };
+
+/** 订阅抓取上限：ICS 再大也不该超过 8 MB。 */
+export const MAX_ICS_BYTES = 8 * 1024 * 1024;
+export const FETCH_TIMEOUT_MS = 20000;
 
 export const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -157,6 +163,76 @@ async function handleDoc(req, res, name, docStore) {
   return sendJson(res, 405, { ok: false, error: '不支持的方法 ' + req.method });
 }
 
+/** webcal:// 与 http(s):// 都归一成可抓取的地址；只放行 http/https。 */
+export function normalizeFeedUrl(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return { ok: false, error: '地址为空' };
+  const withScheme = /^webcal:\/\//i.test(text)
+    ? 'https://' + text.replace(/^webcal:\/\//i, '')
+    : text;
+  let url;
+  try {
+    url = new URL(withScheme);
+  } catch (err) {
+    return { ok: false, error: '地址格式不正确' };
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { ok: false, error: '只支持 webcal:// 或 http(s):// 地址' };
+  }
+  return { ok: true, url: url.toString() };
+}
+
+/**
+ * 订阅抓取代理：页面在 WebView2 里，本机服务又刻意不开 CORS，
+ * 所以跨站的 ICS 只能由本地服务代抓一次，把文本原样带回。
+ */
+async function handleFeedFetch(req, res) {
+  if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: '不支持的方法 ' + req.method });
+  let body;
+  try {
+    body = await readBody(req, 64 * 1024);
+  } catch (err) {
+    return sendJson(res, 413, { ok: false, error: (err && err.message) || '读取失败' });
+  }
+  let payload;
+  try {
+    payload = JSON.parse(body || '{}');
+  } catch (err) {
+    return sendJson(res, 400, { ok: false, error: '请求体不是合法 JSON' });
+  }
+  const target = normalizeFeedUrl(payload && payload.url);
+  if (!target.ok) return sendJson(res, 400, { ok: false, error: target.error });
+
+  const controller = new AbortController();
+  const timer = setTimeout(function () { controller.abort(); }, FETCH_TIMEOUT_MS);
+  try {
+    const up = await fetch(target.url, {
+      signal: controller.signal,
+      redirect: 'follow',
+      headers: { 'Accept': 'text/calendar, text/plain, */*', 'User-Agent': 'Planora/' + APP_VERSION }
+    });
+    if (!up.ok) {
+      return sendJson(res, 502, { ok: false, error: '远端返回 ' + up.status + ' ' + (up.statusText || '') });
+    }
+    const buf = Buffer.from(await up.arrayBuffer());
+    if (buf.length > MAX_ICS_BYTES) {
+      return sendJson(res, 413, { ok: false, error: '日历文件超过 ' + MAX_ICS_BYTES + ' 字节' });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      url: target.url,
+      bytes: buf.length,
+      text: buf.toString('utf8'),
+      contentType: up.headers.get('content-type') || ''
+    });
+  } catch (err) {
+    const aborted = err && (err.name === 'AbortError' || (err.cause && err.cause.name === 'AbortError'));
+    return sendJson(res, 502, { ok: false, error: aborted ? '抓取超时（' + FETCH_TIMEOUT_MS / 1000 + ' 秒）' : '网络不可达：' + ((err && err.message) || '未知错误') });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** 建一个还没 listen 的静态服务器；root 之外的文件一律 403。 */
 export function createStaticServer(options) {
   const opts = options || {};
@@ -177,6 +253,9 @@ export function createStaticServer(options) {
       if (pathname === '/api/ping' || pathname === '/api/store') {
         const handled = await handleApi(req, res, pathname, store, opts.port);
         if (handled !== false) return;
+      }
+      if (pathname === '/api/calendar/fetch') {
+        return await handleFeedFetch(req, res);
       }
       const docMatch = pathname.match(/^\/api\/doc\/([A-Za-z0-9_-]+)$/);
       if (docMatch && DOC_FILES[docMatch[1]]) {
@@ -219,7 +298,9 @@ export function startServer(options) {
   });
   const server = createStaticServer(Object.assign({}, opts, { port: port, store: store }));
   server.store = store;
-  server.listen(port, function () {
+  // 只绑环回：默认 listen(port) 会挂到所有网卡（0.0.0.0 + ::），
+  // 本机数据接口不该让局域网里别的机器连得上。
+  server.listen(port, '127.0.0.1', function () {
     if (opts.quiet) return;
     console.log('');
     console.log('  Planora · 每日计划   v' + APP_VERSION);

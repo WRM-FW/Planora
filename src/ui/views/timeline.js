@@ -25,6 +25,33 @@ function hourRows(window_) {
   return rows;
 }
 
+function eventBlock(item, window_, laneCount) {
+  const scale = PX_PER_HOUR / 60;
+  const top = (item.start - window_.startMinutes) * scale;
+  const height = Math.max(24, item.duration * scale);
+  const width = 100 / laneCount;
+  const left = item.lane * width;
+  const color = item.plan.calendarColor || "var(--ink-sky)";
+  const classes = ["tl__block", "tl__block--event"];
+  if (item.isNow) classes.push("is-now");
+  if (item.isPast) classes.push("is-past");
+  if (height < 36) classes.push("is-compact");
+  const from = item.plan.calendarName ? "（来自 " + item.plan.calendarName + "）" : "";
+
+  // 外部事件是只读的：用 div + title，不给编辑按钮，避免被误当成 Planora 任务
+  return el("div", {
+    class: classes.join(" "),
+    attrs: {
+      style: "top:" + top + "px;height:" + height + "px;left:" + left + "%;width:calc(" + width + "% - 4px);--ev-color:" + color,
+      title: item.plan.title + " " + item.plan.start + "–" + item.plan.end + from,
+      "aria-label": item.plan.title + "，" + item.plan.start + " 到 " + item.plan.end + from + "（外部日历，只读）"
+    }
+  }, [
+    el("span", { class: "tl__block-title", text: item.plan.title }),
+    el("span", { class: "tl__block-time", text: item.plan.start + " – " + item.plan.end })
+  ]);
+}
+
 function block(item, window_, laneCount) {
   const scale = PX_PER_HOUR / 60;
   const top = (item.start - window_.startMinutes) * scale;
@@ -65,12 +92,19 @@ function nowLine(ctx) {
 export function renderTimeline(ctx) {
   const window_ = ctx.window;
   const height = ((window_.endMinutes - window_.startMinutes) / 60) * PX_PER_HOUR;
-  const items = ctx.all || [];
+  const plans = ctx.all || [];
+  const events = ctx.events || [];
+  const items = plans.concat(events);
   const totalMinutes = items.reduce(function (sum, item) { return sum + item.duration; }, 0);
+  const meta = items.length
+    ? "已排 " + formatDuration(totalMinutes) + (events.length ? " · 含 " + events.length + " 个日历事件" : "")
+    : "暂无时段";
 
   const grid = el("div", { class: "tl__grid", attrs: { style: "height:" + height + "px" } },
     hourRows(window_)
-      .concat(items.map(function (item) { return block(item, window_, ctx.laneCount); }))
+      .concat(items.map(function (item) {
+        return item.isEvent ? eventBlock(item, window_, ctx.laneCount) : block(item, window_, ctx.laneCount);
+      }))
       .concat([nowLine(ctx)]));
 
   const body = el("div", { class: "tl__scroll" }, [
@@ -81,7 +115,7 @@ export function renderTimeline(ctx) {
   return el("section", { class: "panel panel--rail" }, [
     el("header", { class: "panel__head" }, [
       el("h2", { class: "panel__title", text: "每日时间安排" }),
-      el("span", { class: "panel__meta", text: items.length ? "已排 " + formatDuration(totalMinutes) : "暂无时段" })
+      el("span", { class: "panel__meta", text: meta })
     ]),
     body
   ]);

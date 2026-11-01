@@ -521,3 +521,59 @@
 .waste__time { font-size: 11px; color: var(--ink-dim); }
 .waste__ops { display: flex; gap: 6px; }
 .waste__empty { margin: 0; font-size: 13px; color: var(--ink-dim); }
+
+/* ---------- 外部日历事件（只读，用来源色 + 虚线边区分） ---------- */
+.tl__block--event {
+  border-style: dashed;
+  border-color: var(--ev-color, var(--ink-sky));
+  border-left-color: var(--ev-color, var(--ink-sky));
+  background: var(--card-bg);
+  cursor: default;
+}
+.tl__block--event:hover { transform: none; }
+.tl__block--event .tl__block-title { font-weight: 600; opacity: 0.92; }
+
+.plan--event { --pr-ink: var(--ev-color, var(--ink-sky)); }
+.plan--event { border-style: dashed; border-color: var(--ev-color, var(--ink-sky)); }
+.plan--event:hover { transform: none; box-shadow: var(--reg) var(--reg) 0 var(--ev-color, var(--ink-sky)), inset 0 0 0 2px var(--sheet); }
+.plan--event .plan__ink { background: repeating-linear-gradient(180deg, var(--ev-color) 0 6px, transparent 6px 10px); }
+.plan__eventmark { display: grid; place-items: center; width: 30px; height: 30px; border: var(--line) dashed var(--ev-color, var(--ink-sky)); color: var(--ev-color, var(--ink-sky)); }
+.badge--source { border-style: dashed; border-color: var(--ev-color, var(--ink-sky)); color: var(--ev-color, var(--ink-sky)); }
+.plan__readonly { font-size: 11px; letter-spacing: 0.14em; color: var(--ink-dim); white-space: nowrap; }
+
+/* ---------- 日历管理弹窗 ---------- */
+.dialog__form.cal { max-width: 640px; }
+.cal__add { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: var(--line) solid var(--ink-rule); background: var(--sheet-lo); }
+.cal__addrow { display: grid; gap: 10px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.cal__addactions { display: flex; gap: 10px; align-items: center; }
+.cal__add .input { padding: 8px 10px; font-size: 13px; }
+.btn:disabled { opacity: 0.55; cursor: progress; }
+.btn.is-busy { opacity: 0.7; }
+
+.cal__list { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; }
+.cal__item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
+  padding: 10px 12px; border: var(--line) solid var(--ink-rule); background: var(--sheet-hi);
+}
+.cal__item.is-hidden-cal { opacity: 0.62; }
+.cal__chip { width: 18px; height: 30px; border: var(--line) solid var(--ink-text); }
+.cal__body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cal__titlerow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cal__name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal__rename { font-size: 15px; padding: 3px 6px; }
+.cal__source { font-size: 11px; color: var(--ink-dim); letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal__status { font-size: 11px; color: var(--ink-dim); }
+.cal__status.is-error { color: var(--pr-high); }
+.badge--type { font-size: 10px; letter-spacing: 0.16em; }
+
+.cal__vis { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.cal__vis .check__box { width: 18px; height: 18px; }
+.cal__ops { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cal__empty { margin: 0; padding: 16px; font-size: 13px; color: var(--ink-dim); text-align: center; border: var(--line) dashed var(--ink-rule); }
+.cal__note { font-size: 12px; color: var(--ink-dim); }
+
+@media (max-width: 720px) {
+  .cal__addrow { grid-template-columns: minmax(0, 1fr); }
+  .cal__item { grid-template-columns: auto minmax(0, 1fr); }
+  .cal__vis, .cal__ops { grid-column: 1 / -1; justify-content: flex-start; }
+}

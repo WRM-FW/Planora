@@ -84,7 +84,13 @@ const ICON_SPECS = {
   download: [["path", { d: "M12 4 V15" }], ["path", { d: "M7 11 L12 16 L17 11" }], ["path", { d: "M5 20 H19" }]],
   upload: [["path", { d: "M12 20 V9" }], ["path", { d: "M7 13 L12 8 L17 13" }], ["path", { d: "M5 4.5 H19" }]],
   close: [["path", { d: "M6 6 L18 18" }], ["path", { d: "M18 6 L6 18" }]],
-  clock: [["circle", { cx: 12, cy: 12, r: 8.5 }], ["path", { d: "M12 7 V12.5 L16 15" }]]
+  clock: [["circle", { cx: 12, cy: 12, r: 8.5 }], ["path", { d: "M12 7 V12.5 L16 15" }]],
+  calendar: [
+    ["rect", { x: 3.5, y: 5.5, width: 17, height: 15 }],
+    ["path", { d: "M3.5 10 H20.5" }],
+    ["path", { d: "M8 3.5 V7" }],
+    ["path", { d: "M16 3.5 V7" }]
+  ]
 };
 
 export function icon(name, options) {

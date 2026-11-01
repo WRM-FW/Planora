@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 const ENTRY = "src/main.js";
-const VERSION = "1.1.3";
+const VERSION = "1.2.0";
 
 const MIME = {
   ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf",
@@ -160,6 +160,8 @@ function build() {
   if (html.indexOf(scriptTag) < 0) throw new Error("index.html 里没有找到入口 script 标签");
   html = html.replace(scriptTag, "<script>\n" + b.code + "</script>");
 
+  html = html.replace(/<meta name="version" content="[^"]*">/, '<meta name="version" content="' + VERSION + '">');
+  if (html.indexOf("<!doctype html>") < 0) throw new Error("index.html 缺少 <!doctype html>");
   html = html.replace("<!doctype html>",
     "<!doctype html>\n<!-- Planora v" + VERSION + " · 构建产物，由 tools/build-portable.mjs 生成。\n" +
     "     用 Planora.exe 打开时数据存在同目录的 data/planora.json；直接双击本文件（file://）\n" +

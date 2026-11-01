@@ -45,6 +45,12 @@ export function createDocStore(options) {
     try { browserStorage.setItem(fallbackKey, JSON.stringify(doc)); } catch (e) { /* 存不下就算了 */ }
   }
 
+  // 服务端已经有了，本地兜底就是历史阴影；不清掉会在下次启动时冒充数据
+  function clearFallback() {
+    if (!browserStorage || typeof browserStorage.removeItem !== "function") return;
+    try { browserStorage.removeItem(fallbackKey); } catch (e) { /* 清不掉不影响主流程 */ }
+  }
+
   function flush() {
     if (timer) { clearTimeout(timer); timer = null; }
     if (useServer()) {
@@ -73,12 +79,16 @@ export function createDocStore(options) {
 
   return {
     name: name,
-    /** 启动时拉一次：优先服务端，退回本地兜底。 */
+    /** 启动时拉一次：服务端答了就以服务端为准，只有连不上才退回本地兜底。 */
     load: function () {
       if (useServer()) {
         return request("GET", endpoint, null).then(function (res) {
-          if (res && res.ok && res.json && res.json.doc) doc = res.json.doc;
-          else doc = readFallback();
+          if (res && res.ok) {
+            doc = res.json && res.json.doc ? res.json.doc : null;
+            clearFallback();
+          } else {
+            doc = readFallback();
+          }
           return doc;
         }, function () { doc = readFallback(); return doc; });
       }

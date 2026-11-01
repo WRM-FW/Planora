@@ -2,7 +2,7 @@
 
 一个给自己每天用的轻量级计划表：把一天的学习、工作、生活排进时间轴，随时看到**现在该做什么**、**今天做完了多少**。
 
-当前版本 **1.1.3**。发布形态是 **绿色免安装版**：解压后双击 `Planora.exe` 就能用 —— 不装任何东西、**不出现任何命令行黑窗**、**不再借浏览器**：Planora 打开**自己的独立窗口**（内嵌 WebView2 渲染），计划存在**程序目录里的 JSON 文件**（`data\planora.json`）里，换电脑、清浏览器数据都不会丢。1.1.3 在统计区右侧加了一张**便利贴**（多行随手记 + 自定义颜色 + 撕下进废纸篓），内容存 `data\StickyNote.json`、废纸篓存 `data\Wastebasket.json`。
+当前版本 **1.2.0**。发布形态是 **绿色免安装版**：解压后双击 `Planora.exe` 就能用 —— 不装任何东西、**不出现任何命令行黑窗**、**不再借浏览器**：Planora 打开**自己的独立窗口**（内嵌 WebView2 渲染），计划存在**程序目录里的 JSON 文件**（`data\planora.json`）里，换电脑、清浏览器数据都不会丢。1.1.3 在统计区右侧加了一张**便利贴**（多行随手记 + 自定义颜色 + 撕下进废纸篓），内容存 `data\StickyNote.json`、废纸篓存 `data\Wastebasket.json`；1.2.0 加了**日历订阅与 .ics 导入**（iCloud / Google / Outlook 的发布日历都能订，事件与计划一起排但保持只读，存 `data\Calendars.json`）和**窗口大小位置记忆**（`data\WindowState.json`）。
 
 源码同样是零依赖、零构建：`node server.mjs` 就能跑，也可以用 `tools/build-portable.mjs` 打出上面那个单文件绿色版。
 
@@ -14,10 +14,10 @@
 
 ### 绿色版：解压就能用
 
-发布包解压后是一个 `planora_<版本>` 文件夹（`make-release.mjs` 的命名规则；文件夹叫什么无所谓，程序只认自己所在的目录），1.1.3 是这样：
+发布包解压后是一个 `planora_<版本>` 文件夹（`make-release.mjs` 的命名规则；文件夹叫什么无所谓，程序只认自己所在的目录），1.2.0 是这样：
 
 ```
-planora_1.1.3/
+planora_1.2.0/
 ├── Planora.exe                          启动入口（双击它）：自带窗口 + 本机数据服务
 ├── Planora.html                         应用本体：单文件，样式 / 字体 / 脚本全部内联
 ├── icon.ico                             程序图标（已内嵌进 exe）
@@ -34,6 +34,8 @@ planora_1.1.3/
     ├── planora.json     ← 你的全部计划（纯文本，能直接打开看、直接拷走）
     ├── StickyNote.json  ← 便利贴内容
     ├── Wastebasket.json ← 废纸篓（第一次撕下便签时才出现）
+    ├── Calendars.json   ← 日历订阅/导入清单与抓到的事件（订一个才会出现）
+    ├── WindowState.json ← 上次关闭时的窗口大小与位置
     └── planora.log      运行日志，出问题时的排查线索
 ```
 
@@ -43,7 +45,7 @@ planora_1.1.3/
 
 **数据在哪儿**：优先存在**程序目录**的 `data\planora.json`（一个与浏览器无关的物理文件）。程序目录写不了时（比如放在只读盘或 `Program Files` 下）自动改存 `%LOCALAPPDATA%\Planora\data\`，页脚会写明当前实际用的路径；也可以用环境变量 `PLANORA_DATA_DIR` 自己指定。写入顺序是「先写临时文件 → 原子替换 → 上一份留成 `.bak`」，所以中途断电、强杀进程都不会把存档写坏。窗口引擎的缓存放在程序目录的 `.webview2\`（只是浏览器内核 profile，不是计划数据）。
 
-便利贴和废纸篓是同一目录下的两个独立文件（`StickyNote.json`、`Wastebasket.json`），走的是另一套「整份文档」读写（`/api/doc/<name>`），落盘策略与主数据一样是临时文件 + 原子替换 + `.bak`；它们的结构与 `planora.json` 互不影响，删掉这两个文件只清掉便签，不动计划。
+便利贴、废纸篓和日历是同一目录下的三个独立文件（`StickyNote.json`、`Wastebasket.json`、`Calendars.json`），走的是另一套「整份文档」读写（`/api/doc/<name>`，带白名单），落盘策略与主数据一样是临时文件 + 原子替换 + `.bak`；它们的结构与 `planora.json` 互不影响，删掉这几个文件只清掉对应内容，不动计划。
 
 **直接双击 `Planora.html` 也能用**（不经过 exe）：这时没有本机服务，数据退回浏览器 localStorage，页脚会说明这一点，留底请用「导出备份」。
 
@@ -65,7 +67,7 @@ node server.mjs          # 默认 http://localhost:5173
 跑测试与打包：
 
 ```bash
-node --test                                               # 109 个用例，秒级跑完
+node --test                                               # 151 个用例，秒级跑完
 node tools/build-portable.mjs <输出路径>                   # 打单文件 Planora.html
 node tools/verify-portable.mjs <Planora.html>             # 真实浏览器自检单文件版（18 项，file:// 兜底路径）
 node tools/verify-file-store.mjs http://localhost:5173/   # 真实浏览器自检文件存储（22 项，需先启动 exe）
@@ -148,7 +150,8 @@ planora/
 │   │   ├── plan.js            计划实体的校验、创建、打补丁、状态流转
 │   │   ├── recurrence.js      重复计划：某天是否出现、那天的状态是什么
 │   │   ├── schedule.js        一天的视图模型：排序、筛选、统计、泳道、时间窗
-│   │   └── note.js            便利贴：颜色归一/亮度配字、撕下、放回、废纸篓
+│   │   ├── note.js            便利贴：颜色归一/亮度配字、撕下、放回、废纸篓
+│   │   └── ics.js             RFC 5545 子集解析 + 重复规则按天展开（零依赖）
 │   │
 │   ├── data/                  ── 持久化层
 │   │   ├── backend.js         选路：本机 HTTP 服务（文件）还是浏览器 localStorage
@@ -157,6 +160,7 @@ planora/
 │   │   ├── planStore.js       计划仓库：唯一的可变状态 + 订阅广播 + 写穿持久化
 │   │   ├── docStore.js        /api/doc/<name> 整文档客户端（写穿 + 去抖 + localStorage 兜底）
 │   │   ├── noteStore.js       便利贴仓库：把 sticky/waste 两份文档缝成一个门面
+│   │   ├── calendarStore.js   日历仓库：订阅/导入清单、显示开关、刷新与按天取事件
 │   │   └── archive.js         导出/导入 JSON 备份
 │   │
 │   ├── state/
@@ -174,6 +178,7 @@ planora/
 │           ├── colophon.js    页脚：导出/导入/快捷键说明/存档信息
 │           ├── sticky.js      便利贴面板：多行编辑 + 颜色 + 撕下 + 光标保持
 │           ├── wasteDialog.js 废纸篓弹窗（放回 / 删除 / 清空）
+│           ├── calendarDialog.js 日历管理弹窗（订阅 / 导入 / 改名 / 刷新 / 显示开关 / 删除）
 │           └── planDialog.js  新增/编辑弹窗（原生 <dialog>）
 │
 ├── styles/
@@ -186,7 +191,7 @@ planora/
 │   ├── fonts/                 本地打包的字体（Big Shoulders Display + Outfit，含 OFL 授权）
 │   └── icon.ico               快捷方式用的图标（墨框 + 朱色色条 + 三道墨线）
 │
-└── tests/                     12 个测试文件，109 个用例（含本机数据服务与便利贴文档接口的 HTTP 契约测试）
+└── tests/                     15 个测试文件，151 个用例（含本机数据服务、便利贴/日历文档接口与 ICS 解析的 HTTP 契约测试）
 ```
 
 ---
@@ -243,7 +248,7 @@ planora/
 
 **为什么非要一个服务**：浏览器里的页面（`file://` 或普通网页）既不能读也不能写它旁边的文件 —— 没有文件写权限，还会被 CORS 挡住。要让「数据就存在程序目录里的一个 JSON 文件」成立，只能由程序自己起一个只监听回环地址的小服务。代价是多了一个 HTTP 服务，收益是数据变成了与浏览器无关、可以直接拷走的物理文件。
 
-**接口**：主数据四个 + 便利贴两个文档接口。
+**接口**：主数据四个 + 四个文档接口 + 一个日历代抓代理。
 
 | 接口 | 作用 |
 | --- | --- |
@@ -253,8 +258,9 @@ planora/
 | `POST /api/bye` | 可选的礼貌告别（现在客户端不用它） |
 | `GET /api/doc/<name>` | 读一份整文档（`{ doc: … }`）；`<name>` 只认白名单 |
 | `PUT /api/doc/<name>` | 整份写回一个 JSON 对象，落成 `data\<对应文件>` |
+| `POST /api/calendar/fetch` | 代抓订阅：请求体 `{ url }`，回 `{ text, bytes, contentType }`；只放行 `webcal` / `http(s)`，20 秒超时、8 MB 上限 |
 
-文档白名单：`sticky → data\StickyNote.json`、`waste → data\Wastebasket.json`。白名单之外的名字一律 404，所以 `/api/doc/etc`、`/api/doc/passwd` 之类打不进来；文档接口和主数据一样**不经静态通道暴露**（`/data/StickyNote.json` 走 HTTP 是 404）。
+文档白名单：`sticky → data\StickyNote.json`、`waste → data\Wastebasket.json`、`calendars → data\Calendars.json`、`window → data\WindowState.json`（后两个是 1.2.0 加的；`window` 由 exe 自己读写，走的是同一份接口）。白名单之外的名字一律 404，所以 `/api/doc/etc`、`/api/doc/passwd` 之类打不进来；文档接口和主数据一样**不经静态通道暴露**（`/data/StickyNote.json` 走 HTTP 是 404）。
 
 其余路径一律走白名单：`/`、`/index.html`、`/Planora.html`、`/icon.ico`、`/favicon.ico`，所以不存在目录穿越；`/data/*` 明确 404（存档不会通过 HTTP 泄露）；请求体上限 4 MB。
 
@@ -323,6 +329,75 @@ planora/
 ```
 
 `current` 指向正在写的那张贴（找不到就用 `notes[0]`）；`notes` 至少保留一张可写的空白贴，但**空白贴最多留一张**（启动时归并）；`color` 只认 `#rgb` / `#rrggbb`（大小写都行），其余值一律回落默认色；`text` 上限 2000 字；`tornAt` 只在废纸篓条目上有；废纸篓是追加到头部（最新一张在最前），最多留 200 张。
+
+日历走同一套整文档读写，是第四个文件 `data\Calendars.json`（`/api/doc/calendars`）：
+
+```json
+{
+  "format": "planora-calendars/v1",
+  "version": 1,
+  "savedAt": "2026-11-01T12:08:27.040Z",
+  "calendars": [
+    {
+      "id": "cal-webcal-1793532665941-2", "name": "课程表", "type": "webcal",
+      "url": "webcal://…", "fileName": null, "color": "#83d754", "enabled": true,
+      "lastUpdated": "2026-11-01T12:08:27.040Z", "lastStatus": "ok", "lastError": null,
+      "events": [
+        { "id": "evt-2-j0wvb", "uid": "20260831-0800-…@schedule", "title": "通信原理",
+          "date": "2026-08-31", "start": "08:00", "end": "09:40", "allDay": false,
+          "location": "C302（鹤壁工程技术学院）", "description": "教师：…" }
+      ]
+    }
+  ]
+}
+```
+
+`type` 是 `webcal` 或 `ics`（本地导入没有 `url`，`fileName` 记原文件名）；`events` 是**已按重复规则展开的「一天一行」缓存**，`date` 就是它归属的那天，所以日程表每天只做一次过滤，不在渲染时算 RRULE。缓存是可以重算出来的东西 —— 删掉整个文件不会丢任何不可恢复的数据，重新订阅即可。`lastStatus` / `lastError` 用来在管理弹窗里说清「上次同步成功还是失败、为什么」。
+
+窗口几何是第五个文件 `data\WindowState.json`，由 exe 自己读写（不经过 HTTP 接口）：`{"x":690,"y":354,"width":1180,"height":820,"isMaximized":false}`，坐标与尺寸都是物理像素，恢复前按各显示器工作区钳制。
+
+---
+
+## 日历订阅与导入（1.2.0）
+
+页头「日历」按钮进入管理弹窗（按钮上直接显示 `显示中/总数`）。支持两类来源，**在同一套 UI 里并存、各自独立管理**：
+
+| 来源 | 怎么来 | 怎么更新 | 落在哪 |
+| --- | --- | --- | --- |
+| `webcal` / `https` 订阅 | 粘贴地址 → 本机服务代抓 → 解析 | 「刷新」手动；启动时补抓超 6 小时的；之后每 30 分钟检查 | `data\Calendars.json` |
+| 本地 `.ics` 文件 | 文件选择器 → `FileReader` 读文本 → 解析 | 不需要（要更新就重新导入） | 同上 |
+
+**抓取为什么要走本地服务**：界面在 WebView2 里，跨站抓 ICS 会被 CORS 挡；而本项目**故意不开 CORS**（开了任何一个网站都能读写本机数据）。所以加了一个受控代理 `POST /api/calendar/fetch`：只接受 `webcal://`（自动升级成 `https://`）与 `http(s)://`，20 秒超时、8 MB 上限、跟随有限次重定向，失败回明确的中文原因（`远端返回 404…` / `网络不可达…` / `抓取超时…`）。
+
+**解析**（`src/domain/ics.js`，零依赖）：RFC 5545 折行还原与 `\n \, \;` 反转义；**只认 `VEVENT` 块**（`VTIMEZONE` 里同样有 `DTSTART`/`RRULE`，误读就会凭空多出几十条假事件）；全天事件、UTC（`Z`）折算、`RRULE` 的 `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY` + `INTERVAL/COUNT/UNTIL/BYDAY/BYMONTHDAY/BYMONTH`、`EXDATE` 排除、`RDATE` 追加；UID 去重；坏事件丢弃并计数而不是让整份日历失败。带 `TZID` 的时间按墙上时间取用（本机就在该时区），只有 `Z` 才换算。
+
+**事件与原生计划的关系**：同步时把规则展开成「一天一行」缓存进 `Calendars.json`（与既有数据形状一致），日程表每天只做一次过滤。这些事件与计划**一起排泳道**（时间轴不能互相盖住），但：
+
+- 渲染为**只读**卡片/时间块 —— 虚线边 + 来源色 + 日历名标签，没有编辑/删除/完成按钮；
+- **不计入**统计、筛选计数、完成率和「导出备份」，`planora.json` 里也不会多出任何条目。
+
+**显示开关**：每张日历一个 `enabled`，关掉只是不出现在日程表里，事件数据一条不删，开回来即恢复；关一个不影响其他个。开关状态随 `Calendars.json` 持久化，重启后照旧。
+
+**删除**要二次确认（点「删除」→「确认删除」），避免误删整个订阅。
+
+### 实机验收时修掉的三个数据安全隐患
+
+这三个都不是新功能的问题，而是「数据跑到了不该去的地方 / 该空的没空干净」，只有把日历这种大文档接进来才暴露：
+
+1. **`localhost` 可能被别的程序应答**（`PlanoraServer.cs`）。exe 原来只占 `127.0.0.1:5173`，而 `localhost` 同时解析到 `::1`。开发时残留的 `node server.mjs` 会挂到 `0.0.0.0` + `::1`，于是窗口里的请求全被那个「指向别的数据目录」的服务接走——界面照常显示、照常保存，但写的不是 `planora\data\`。现在启动时**同时占住 IPv4 与 IPv6 环回**，`::1` 被占用就换下一个端口。
+2. **文档兜底会冒充数据**（`src/data/docStore.js`）。便利贴/日历/废纸篓在服务端答「没有这份文档」时，原来会去读浏览器里的兜底副本，于是上一次会话残留的数据会在本机已有文件的情况下凭空出现。现在**服务端回答了就以其为准**（没有就是没有），并顺手清掉那份兜底阴影；只有连不上服务（`file://` 直开、端口被抢光）才退回本地。
+3. **删光的计划会复活**（`src/data/serverStore.js`）。`decideBootstrap` 原本只看「服务端有没有计划键」，没有就拿浏览器影子/旧键搬回来——把计划全删干净、重启，190 条又回来了。现在要求**文件从没写过档**才允许搬迁；影子存档必须比文件 `savedAt` 更新（写影子时盖时间戳）才能覆盖文件。
+
+## 窗口大小与位置记忆（1.2.0）
+
+`PlanoraServer.cs` 在关闭时把几何写进 `data\WindowState.json`（`x/y/width/height/isMaximized`），启动时恢复：
+
+- 最大化时存的是**还原后**的尺寸（`RestoreBounds`），否则下次启动会是个占满屏的“正常”窗口；最小化时不存离屏哨兵坐标。
+- 恢复前用 `Screen.AllScreens` 各工作区钳制：换显示器、拔副屏、分辨率变小导致窗口跑到屏幕外时，自动挪回可见区域（实在无处可放就主屏居中），尺寸同时不超过工作区、不小于 `MinimumSize`。
+- 数值离谱（负数、小于最小值、大于虚拟屏）视为无效，直接退回默认 1180×820 居中。
+- 保存由 `Move`/`Resize` 去抖 700ms 触发，`FormClosing` 再兜一次；最大化/最小化/正常拖拽行为本身不受影响。
+
+---
 
 ---
 
@@ -467,7 +542,7 @@ planora/
 node --test
 ```
 
-109 个用例，覆盖：
+151 个用例，覆盖：
 
 | 文件 | 覆盖内容 |
 | --- | --- |
@@ -481,10 +556,13 @@ node --test
 | `archive.test.js` | 导出/导入往返、坏条目跳过计数、裸数组兼容 |
 | `note.test.js` | 颜色归一（只认 `#rgb`/`#rrggbb`）、按底色亮度配油墨、多行与超长截断、撕下带 `tornAt`、放回去掉 `tornAt`、**撕空白贴不进废纸篓**、**多张时撕一张只减一张不补空贴**、**放回时若当前是空白贴则占位复用（不增殖）**、**加载时把攒下的空白贴收敛成一张**、重启后便签与废纸篓都在、没有本机服务时退回 localStorage |
 | `modules.test.js` | 动态 import `src` 下每个模块（顺带查错导入路径），并核对外壳区域 id |
-| `storeApi.test.js` | **真起一个服务进程**：ping、静态文件、PUT→落盘→GET、`.bak` 与临时文件清理、400/403/404/413、坏档隔离 |
-| `docApi.test.js` | **真起一个服务进程**：`/api/doc/sticky` 与 `/api/doc/waste` 各写各的文件、中文与换行原样往返、白名单之外的文档名 404、非法请求体被拒、`.bak` 与临时文件 |
+| `storeApi.test.js` | **真起一个服务进程**：ping、静态文件、PUT→落盘→GET、`.bak` 与临时文件清理、400/403/404/413、坏档隔离、**keepalive 64KB 预算**（超了必须走普通请求，否则请求静默不完成） |
+| `docApi.test.js` | **真起一个服务进程**：`/api/doc/sticky` 与 `/api/doc/waste` 各写各的文件、中文与换行原样往返、白名单之外的文档名 404、非法请求体被拒、`.bak` 与临时文件；外加 docStore 客户端的**服务端优先**（服务端答了就不读本地兜底并清掉阴影）、连不上才退回本地、写失败时留在本地 |
+| `ics.test.js` | 折行还原与 `\n \, \;` 反转义、**`VTIMEZONE` 里的 `DTSTART`/`RRULE` 不被当成事件**、全天 `VALUE=DATE`、UTC 折算、无 `DTEND` 默认一小时、`RRULE` 的 DAILY/WEEKLY/MONTHLY/YEARLY + `INTERVAL`/`COUNT`/`UNTIL`/`BYDAY`/`BYMONTHDAY`、`EXDATE` 排除与 `RDATE` 补日、UID 重复合并、坏数据只出警告不抛错、`toPlanLike` 与计划同形状 |
+| `calendarStore.test.js` | 订阅解析名称/颜色并按天展开、地址非法与抓取失败都不建日历、导入与订阅分开管理且多个并存、损坏 ICS 被拒且不影响已有、显示开关关掉取不到事件但数据仍在且不影响其他日历、刷新失败保留旧事件并标记错误、改名与删除、重启后日历与显示状态恢复、`refreshAll` 只刷订阅且可只刷过期项 |
+| `bootstrap.test.js` | 启动数据来源：认服务端 / **文件已清空就不复活** / 首次启动才搬影子与旧键 / 影子要比文件 `savedAt` 更新才允许覆盖 / 坏时间戳不崩 |
 
-一个已知的缺口：`src/data/serverStore.js` 里没有单测。它的 HTTP 契约由 `storeApi.test.js` 从服务端侧覆盖，但纯函数 `decideBootstrap()`（启动时决定认服务端 / 认影子副本 / 认旧浏览器数据 / 开新档）本身没有对着它的用例 —— 这块的逻辑只有真机升级时才会被走到。补它只需要一个假 `request`，是这份代码里性价比最高的待补测试。
+覆盖不到的地方：`PlanoraServer.cs`（exe 宿主）没有自动化测试，靠 `tools/make-release.mjs` 断言 PE 子系统 + 真机验收；日历事件的渲染由 `schedule.test.js` 的合并视图间接覆盖。
 
 ---
 
@@ -514,7 +592,7 @@ Chrome / Edge 105+、Firefox 121+、Safari 15.4+。移动端布局可用，但�
 ## 已知取舍
 
 - 用 exe 启动时数据在程序目录的 JSON 文件里：关浏览器、换浏览器、清浏览器数据都不影响；直接双击 `Planora.html` 时才会退回浏览器 localStorage。
-- 自动认领老数据只在服务能占到 `5173` 端口时生效（浏览器按源隔离）。占不到就用导出/导入备份搬一次。
+- 自动认领老数据只在**数据文件从没写过档**且服务能占到 `5173` 端口时生效（浏览器按源隔离）。文件一旦存在就以文件为准，不再回头搬 —— 否则你删干净的计划会在下次启动复活。占不到端口或已经写过档就用导出/导入备份搬一次。
 - 服务只监听本机回环地址，也没有做鉴权 —— 它本来就不该给别的机器或别的网站访问。
 - 重复只支持「每天」，没有工作日 / 每周 / 每月。
 - 时间轴不能拖拽改时间，改时间走编辑弹窗。
@@ -522,6 +600,10 @@ Chrome / Edge 105+、Firefox 121+、Safari 15.4+。移动端布局可用，但�
 - 重叠的计划并排显示在两条泳道里，不做自动避让堆叠。
 - 页脚的「导出备份 / 导入备份」只管计划，**不含便利贴和废纸篓** —— 那两个文件得自己拷走（它们本来就是独立文件，直接复制 `data\StickyNote.json`、`data\Wastebasket.json` 即可）。
 - 一张便利贴最多 2000 字（`NOTE_MAX_CHARS`），超出的部分在归一化时被截掉；废纸篓最多留 200 张，更早的会被挤掉。
+- 日历解析不支持 `RECURRENCE-ID`：源日历里「只改某一次」的实例，会同时出现原时间和改后的那一条。带 `TZID` 的时间按本机墙上时间取用，不做夏令时换算，跨时区订阅在 DST 切换周可能差一小时。
+- 日历事件是只读的：不能编辑、不能删除、不算完成度，也不能从 Planora 里改回源日历。要改内容去改源日历再点「刷新」。
+- 自动刷新只在窗口开着时跑（每 30 分钟检查一次，启动时补抓超过 6 小时的）；关窗期间不会抓取。
+- 超过约 60 KB 的保存不走 `keepalive`（Chrome 对 keepalive 请求体有 64 KB 硬上限，超了请求会静默卡住）：日历文档变大后，理论上存在「关窗前那一次写没送完」的窗口，实测靠 `pagehide` 前主动 flush 未丢过数据，但没有 100% 保证。
 
 ---
 

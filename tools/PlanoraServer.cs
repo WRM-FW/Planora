@@ -36,28 +36,35 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Planora")]
 [assembly: AssemblyDescription("Planora 独立桌面版：自带窗口 + 内置本地数据服务（无控制台、不依赖浏览器）")]
 [assembly: AssemblyCompany("Planora")]
-[assembly: AssemblyVersion("1.1.3.0")]
-[assembly: AssemblyFileVersion("1.1.3.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 internal static class PlanoraServer
 {
     private const string AppId = "planora";
     private const string DisplayName = "Planora";
-    private const string Version = "1.1.3";
+    private const string Version = "1.2.0";
     private const string StoreFormat = "planora-store/v1";
     private const string StoreFileName = "planora.json";
     private const string LogFileName = "planora.log";
+    private const string WindowStateFileName = "WindowState.json";
+    private const int MinWindowWidth = 560;
+    private const int MinWindowHeight = 480;
     private const string ViewKey = "planora/view/v1";
-    private const string SingleInstanceMutex = "Local\\Planora_SingleInstance_1_1_3";
+    private const string SingleInstanceMutex = "Local\\Planora_SingleInstance_1_2_0";
     private const int MaxBodyBytes = 4 * 1024 * 1024;
     private const int MaxHeaderBytes = 16384;
+    private const int MaxIcsBytes = 8 * 1024 * 1024;   // 订阅源体积上限
+    private const int FeedTimeoutMs = 20000;           // 抓取超时
     private static readonly int[] Ports = new int[] { 5173, 5180, 5181, 5182, 5183, 5184, 5185, 5186, 5187, 5188, 5189 };
 
     // 文档接口白名单：URL 里的名字 → data\ 下的文件名。只认这两个。
     private static readonly Dictionary<string, string> DocFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         { "sticky", "StickyNote.json" },
-        { "waste", "Wastebasket.json" }
+        { "waste", "Wastebasket.json" },
+        { "calendars", "Calendars.json" },
+        { "window", WindowStateFileName }
     };
 
     private static readonly object DataGate = new object();
@@ -70,6 +77,7 @@ internal static class PlanoraServer
     private static string webviewDir;
     private static string storePath;
     private static string logPath;
+    private static string windowStatePath;
     private static int port;
     private static volatile bool serverRunning;   // 服务只在窗口开着时跑；窗口关了就不再接受请求
 
@@ -80,6 +88,15 @@ internal static class PlanoraServer
         Application.SetCompatibleTextRenderingDefault(false);
 
         Json.MaxJsonLength = MaxBodyBytes;
+        // iCloud 等订阅源只接受 TLS 1.2+；.NET Framework 默认可能没开。
+        // 用数值写死，避免不同框架版本上枚举名不存在。
+        try
+        {
+            ServicePointManager.SecurityProtocol =
+                (SecurityProtocolType)(3072 | 768 | (int)ServicePointManager.SecurityProtocol); // Tls12 | Tls11
+        }
+        catch (Exception) { /* 老系统上没有就不强求 */ }
+        ServicePointManager.DefaultConnectionLimit = 8;
         appDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         htmlPath = Path.Combine(appDir, "Planora.html");
         iconPath = Path.Combine(appDir, "icon.ico");
@@ -106,15 +123,16 @@ internal static class PlanoraServer
             dataDir = ResolveDataDir();
             storePath = Path.Combine(dataDir, StoreFileName);
             logPath = Path.Combine(dataDir, LogFileName);
+            windowStatePath = Path.Combine(dataDir, WindowStateFileName);
             webviewDir = ResolveWebViewDir();
             Log("启动 v" + Version + "  程序目录=" + appDir + "  数据文件=" + storePath + "  WebView2 配置=" + webviewDir);
 
             // 抢一个空闲端口起本地服务（页面靠它读 data\planora.json，所以服务必须在窗口之前就绪）。
             TcpListener listener = null;
+            TcpListener listenerV6 = null;
             for (int i = 0; i < Ports.Length; i += 1)
             {
-                listener = TryListen(Ports[i]);
-                if (listener != null) { port = Ports[i]; break; }
+                if (TryBindLoopback(Ports[i], out listener, out listenerV6)) { port = Ports[i]; break; }
             }
             if (listener == null)
             {
@@ -128,6 +146,12 @@ internal static class PlanoraServer
             Thread worker = new Thread(delegate () { AcceptLoop(listener); });
             worker.IsBackground = true;
             worker.Start();
+            if (listenerV6 != null)
+            {
+                Thread workerV6 = new Thread(delegate () { AcceptLoop(listenerV6); });
+                workerV6.IsBackground = true;
+                workerV6.Start();
+            }
             Log("数据服务已就绪 http://localhost:" + port + "/");
 
             string url = "http://localhost:" + port + "/";
@@ -137,6 +161,7 @@ internal static class PlanoraServer
             Thread.Sleep(350);
             serverRunning = false;
             try { listener.Stop(); } catch (Exception) { }
+            if (listenerV6 != null) { try { listenerV6.Stop(); } catch (Exception) { } }
             Log("退出");
             return 0;
         }
@@ -152,15 +177,49 @@ internal static class PlanoraServer
     {
         Form form = new Form();
         form.Text = "Planora · 每日计划";
-        form.StartPosition = FormStartPosition.CenterScreen;
-        form.Width = 1180;
-        form.Height = 820;
-        form.MinimumSize = new Size(560, 480);
+        form.MinimumSize = new Size(MinWindowWidth, MinWindowHeight);
+
+        // 上次关闭时的尺寸/位置：能恢复就恢复（并钳到当前屏幕可见区），否则用默认值。
+        WindowState saved = LoadWindowState();
+        bool restored = false;
+        if (saved != null)
+        {
+            Rectangle bounds = ClampToScreens(new Rectangle(saved.X, saved.Y, Math.Max(saved.Width, MinWindowWidth), Math.Max(saved.Height, MinWindowHeight)));
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = bounds.Location;
+            form.Size = bounds.Size;
+            form.WindowState = saved.Maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+            restored = true;
+            Log("恢复窗口状态 " + bounds + (saved.Maximized ? "（最大化）" : ""));
+        }
+        if (!restored)
+        {
+            form.StartPosition = FormStartPosition.CenterScreen;
+            form.Width = 1180;
+            form.Height = 820;
+        }
         try
         {
             if (File.Exists(iconPath)) form.Icon = new Icon(iconPath);
         }
         catch (Exception) { }
+
+        // 拖动 / 改大小后去抖保存；最大化、最小化和正常拖拽本身不受影响。
+        System.Windows.Forms.Timer saveTimer = new System.Windows.Forms.Timer();
+        saveTimer.Interval = 700;
+        saveTimer.Tick += delegate
+        {
+            saveTimer.Stop();
+            SaveWindowState(form);
+        };
+        EventHandler scheduleSave = delegate { saveTimer.Stop(); saveTimer.Start(); };
+        form.Move += scheduleSave;
+        form.Resize += scheduleSave;
+        form.FormClosing += delegate
+        {
+            try { saveTimer.Stop(); } catch (Exception) { }
+            SaveWindowState(form);
+        };
 
         WebView2 webView = new WebView2();
         webView.Dock = DockStyle.Fill;
@@ -241,6 +300,118 @@ internal static class PlanoraServer
     private static extern bool SetForegroundWindow(IntPtr hWnd);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    /* ---------------- 窗口状态记忆 ---------------- */
+
+    /** 上次关闭时的窗口几何，落在 data\WindowState.json。 */
+    private sealed class WindowState
+    {
+        public int X;
+        public int Y;
+        public int Width;
+        public int Height;
+        public bool Maximized;
+    }
+
+    private static WindowState LoadWindowState()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(windowStatePath) || !File.Exists(windowStatePath)) return null;
+            object parsed = Json.DeserializeObject(ReadAllText(windowStatePath));
+            Dictionary<string, object> doc = parsed as Dictionary<string, object>;
+            if (doc == null) return null;
+            WindowState s = new WindowState();
+            s.X = IntOf(doc, "x");
+            s.Y = IntOf(doc, "y");
+            s.Width = IntOf(doc, "width");
+            s.Height = IntOf(doc, "height");
+            s.Maximized = BoolOf(doc, "isMaximized");
+            // 尺寸离谱（负数、小于最小值、比整块虚拟屏还大）就当没有，退回默认窗口。
+            if (s.Width < MinWindowWidth || s.Height < MinWindowHeight) return null;
+            Rectangle virtualBounds = SystemInformation.VirtualScreen;
+            if (s.Width > virtualBounds.Width || s.Height > virtualBounds.Height) return null;
+            return s;
+        }
+        catch (Exception ex)
+        {
+            Log("读窗口状态失败（用默认）：" + ex.Message);
+            return null;
+        }
+    }
+
+    private static void SaveWindowState(Form form)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(windowStatePath)) return;
+            // 最小化时 Location/Size 是离屏哨兵值；最大化时要存还原后的尺寸，否则下次启动是个超大窗口。
+            Rectangle bounds = form.WindowState == FormWindowState.Normal
+                ? form.Bounds
+                : (form.RestoreBounds.IsEmpty ? new Rectangle(0, 0, 1180, 820) : form.RestoreBounds);
+            if (bounds.Width < MinWindowWidth || bounds.Height < MinWindowHeight) return;
+            bool maximized = form.WindowState == FormWindowState.Maximized;
+            StringBuilder sb = new StringBuilder();
+            sb.Append('{');
+            sb.Append("\"x\":").Append(bounds.X).Append(',');
+            sb.Append("\"y\":").Append(bounds.Y).Append(',');
+            sb.Append("\"width\":").Append(bounds.Width).Append(',');
+            sb.Append("\"height\":").Append(bounds.Height).Append(',');
+            sb.Append("\"isMaximized\":").Append(maximized ? "true" : "false");
+            sb.Append('}');
+            Directory.CreateDirectory(dataDir);
+            File.WriteAllText(windowStatePath, sb.ToString(), new UTF8Encoding(false));
+        }
+        catch (Exception ex)
+        {
+            Log("存窗口状态失败：" + ex.Message);
+        }
+    }
+
+    /** 把保存的位置挪回当前屏幕可见范围：换过显示器 / 分辨率变小都能自动救回来。 */
+    private static Rectangle ClampToScreens(Rectangle bounds)
+    {
+        try
+        {
+            foreach (Screen screen in Screen.AllScreens)
+            {
+                Rectangle wa = screen.WorkingArea;
+                // 标题栏要够得着：左上角落在某个工作区内才算「可见」
+                if (bounds.X >= wa.Left - 40 && bounds.X <= wa.Right - 80 &&
+                    bounds.Y >= wa.Top - 4 && bounds.Y <= wa.Bottom - 30)
+                {
+                    int w = Math.Min(bounds.Width, wa.Width);
+                    int h = Math.Min(bounds.Height, wa.Height);
+                    int x = Math.Min(bounds.X, wa.Right - w);
+                    int y = Math.Min(bounds.Y, wa.Bottom - h);
+                    return new Rectangle(Math.Max(x, wa.Left), Math.Max(y, wa.Top), w, h);
+                }
+            }
+        }
+        catch (Exception) { }
+        // 完全看不见：退回主屏居中，尺寸不超过工作区
+        Rectangle primary = Screen.PrimaryScreen.WorkingArea;
+        int pw = Math.Min(bounds.Width, primary.Width);
+        int ph = Math.Min(bounds.Height, primary.Height);
+        return new Rectangle(primary.Left + (primary.Width - pw) / 2, primary.Top + (primary.Height - ph) / 2, pw, ph);
+    }
+
+    private static int IntOf(Dictionary<string, object> doc, string key)
+    {
+        object value;
+        if (!doc.TryGetValue(key, out value) || value == null) return 0;
+        try { return Convert.ToInt32(value, CultureInfo.InvariantCulture); }
+        catch (Exception) { return 0; }
+    }
+
+    private static bool BoolOf(Dictionary<string, object> doc, string key)
+    {
+        object value;
+        if (!doc.TryGetValue(key, out value) || value == null) return false;
+        if (value is bool) return (bool)value;
+        string text = value.ToString();
+        return text == "1" || text.Equals("true", StringComparison.OrdinalIgnoreCase);
+    }
 
     /* ---------------- 数据文件 ---------------- */
 
@@ -447,18 +618,41 @@ internal static class PlanoraServer
 
     /* ---------------- 端口 ---------------- */
 
-    private static TcpListener TryListen(int candidate)
+    // 页面走的是 http://localhost:<端口>/，而 localhost 会同时解析到 127.0.0.1 和 ::1。
+    // 只占住 IPv4 环回的话，::1 上要是躺着别的程序（比如上一次没关掉的开发服务器），
+    // 浏览器就会把请求送给它，读写的就不是本机 data\ 了。所以两个环回都要占住。
+    private static bool TryBindLoopback(int candidate, out TcpListener v4, out TcpListener v6)
     {
+        v4 = null;
+        v6 = null;
         try
         {
-            TcpListener listener = new TcpListener(IPAddress.Loopback, candidate);
-            listener.Start();
-            return listener;
+            TcpListener a = new TcpListener(IPAddress.Loopback, candidate);
+            a.Start();
+            v4 = a;
         }
         catch (Exception)
         {
-            return null;
+            return false;
         }
+        try
+        {
+            TcpListener b = new TcpListener(IPAddress.IPv6Loopback, candidate);
+            b.Start();
+            v6 = b;
+        }
+        catch (SocketException ex)
+        {
+            if (ex.SocketErrorCode == SocketError.AddressAlreadyInUse || ex.SocketErrorCode == SocketError.AccessDenied)
+            {
+                try { v4.Stop(); } catch (Exception) { }
+                v4 = null;
+                return false;
+            }
+            // 这台机器没启用 IPv6：只有 IPv4 环回，也就没有 ::1 上的抢占者，照常跑。
+        }
+        catch (Exception) { }
+        return true;
     }
 
     private static void Log(string message)
@@ -551,6 +745,13 @@ internal static class PlanoraServer
     {
         if (path == "/api/ping") { WriteJson(stream, 200, PingJson()); return; }
         if (path == "/api/bye") { WriteJson(stream, 200, "{\"ok\":true}"); return; }
+        if (path == "/api/calendar/fetch")
+        {
+            int fstatus;
+            string fjson = FetchFeed(body, out fstatus);
+            WriteJson(stream, fstatus, fjson);
+            return;
+        }
         if (path.StartsWith("/api/doc/", StringComparison.Ordinal))
         {
             string name = path.Substring("/api/doc/".Length);
@@ -676,6 +877,106 @@ internal static class PlanoraServer
             Log("写入失败：" + ex.Message);
             status = 500;
             return ErrorJson("写入失败：" + ex.Message);
+        }
+    }
+
+    /** webcal:// 与 http(s):// 都归一成可抓取的地址；只放行 http/https。 */
+    private static string NormalizeFeedUrl(string raw, out string error)
+    {
+        error = null;
+        string text = (raw ?? "").Trim();
+        if (text.Length == 0) { error = "地址为空"; return null; }
+        if (text.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase))
+            text = "https://" + text.Substring("webcal://".Length);
+        Uri uri;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out uri)) { error = "地址格式不正确"; return null; }
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+        {
+            error = "只支持 webcal:// 或 http(s):// 地址";
+            return null;
+        }
+        return uri.AbsoluteUri;
+    }
+
+    /**
+     * 订阅抓取代理：页面在 WebView2 里，本机服务又刻意不开 CORS，
+     * 所以跨站的 ICS 只能由本地服务代抓一次，把文本原样带回。
+     */
+    private static string FetchFeed(byte[] body, out int status)
+    {
+        status = 400;
+        string raw = Encoding.UTF8.GetString(body ?? new byte[0]);
+        string url = null;
+        try
+        {
+            Dictionary<string, object> doc = Json.DeserializeObject(raw) as Dictionary<string, object>;
+            if (doc != null && doc.ContainsKey("url")) url = doc["url"] as string;
+        }
+        catch (Exception) { return ErrorJson("请求体不是合法 JSON"); }
+
+        string error;
+        string target = NormalizeFeedUrl(url, out error);
+        if (target == null) return ErrorJson(error);
+
+        try
+        {
+            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(target);
+            request.UserAgent = "Planora/" + Version;
+            request.Accept = "text/calendar, text/plain, */*";
+            request.Timeout = FeedTimeoutMs;
+            request.ReadWriteTimeout = FeedTimeoutMs;
+            request.AllowAutoRedirect = true;
+            request.MaximumAutomaticRedirections = 5;
+            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+            {
+                if (response.ContentLength > MaxIcsBytes)
+                {
+                    response.Close();
+                    return ErrorJson("日历文件超过 " + MaxIcsBytes + " 字节");
+                }
+                using (Stream net = response.GetResponseStream())
+                using (MemoryStream ms = new MemoryStream())
+                {
+                    byte[] buf = new byte[81920];
+                    int read, total = 0;
+                    while ((read = net.Read(buf, 0, buf.Length)) > 0)
+                    {
+                        total += read;
+                        if (total > MaxIcsBytes) return ErrorJson("日历文件超过 " + MaxIcsBytes + " 字节");
+                        ms.Write(buf, 0, read);
+                    }
+                    byte[] data = ms.ToArray();
+                    Dictionary<string, object> payload = new Dictionary<string, object>();
+                    payload["ok"] = true;
+                    payload["url"] = response.ResponseUri.AbsoluteUri;
+                    payload["bytes"] = data.Length;
+                    payload["text"] = Encoding.UTF8.GetString(data);
+                    payload["contentType"] = response.ContentType ?? "";
+                    status = 200;
+                    return Json.Serialize(payload);
+                }
+            }
+        }
+        catch (WebException wex)
+        {
+            HttpWebResponse hr = wex.Response as HttpWebResponse;
+            if (hr != null)
+            {
+                int code = (int)hr.StatusCode;
+                try { hr.Close(); } catch (Exception) { }
+                status = 502;
+                return ErrorJson("远端返回 " + code + " " + hr.StatusDescription);
+            }
+            status = 502;
+            bool timeout = wex.Status == WebExceptionStatus.Timeout || wex.Status == WebExceptionStatus.RequestCanceled;
+            return ErrorJson(timeout
+                ? "抓取超时（" + (FeedTimeoutMs / 1000) + " 秒）"
+                : "网络不可达：" + (wex.Message ?? "未知错误"));
+        }
+        catch (Exception ex)
+        {
+            status = 502;
+            return ErrorJson("抓取失败：" + (ex.Message ?? "未知错误"));
         }
     }
 
