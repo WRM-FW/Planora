@@ -1,5 +1,12 @@
 # Planora · 每日计划
 
+<p align="center">
+  <a href="https://img.shields.io/badge/Platform-Windows-0078D6"><img src="https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows&logoColor=white" alt="Windows"></a>
+  <a href="https://img.shields.io/badge/Node.js-Source%20Runtime-339933"><img src="https://img.shields.io/badge/Node.js-Source%20Runtime-339933?logo=node.js&logoColor=white" alt="Node.js"></a>
+  <a href="https://img.shields.io/badge/Windows-WebView2-0078D4"><img src="https://img.shields.io/badge/Windows-WebView2-0078D4" alt="WebView2"></a>
+  <a href="https://img.shields.io/badge/License-MIT-green"><img src="https://img.shields.io/badge/License-MIT-green" alt="MIT"></a>
+</p>
+
 一个给自己每天用的轻量级计划表：把一天的学习、工作、生活排进时间轴，随时看到**现在该做什么**、**今天做完了多少**。
 
 当前版本 **1.2.0**。发布形态是 **绿色免安装版**：解压后双击 `Planora.exe` 就能用 —— 不装任何东西、**不出现任何命令行黑窗**、**不再借浏览器**：Planora 打开**自己的独立窗口**（内嵌 WebView2 渲染），计划存在**程序目录里的 JSON 文件**（`data\planora.json`）里，换电脑、清浏览器数据都不会丢。1.1.3 在统计区右侧加了一张**便利贴**（多行随手记 + 自定义颜色 + 撕下进废纸篓），内容存 `data\StickyNote.json`、废纸篓存 `data\Wastebasket.json`；1.2.0 加了**日历订阅与 .ics 导入**（iCloud / Google / Outlook 的发布日历都能订，事件与计划一起排但保持只读，存 `data\Calendars.json`）和**窗口大小位置记忆**（`data\WindowState.json`）。
