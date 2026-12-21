@@ -57,6 +57,12 @@ test("一键编译脚本在仓库根目录：ps1 查环境并调 make-release，
   assert.equal(ps1Text.includes("make-release.mjs"), true, "一键编译.ps1 应调用 tools/make-release.mjs");
   assert.equal(ps1Text.includes("/target:winexe"), false, "一键编译.ps1 不应重复 make-release 的 csc 参数");
   assert.equal(ps1Text.includes("Planora.exe"), true, "一键编译.ps1 应汇报 exe 产物路径");
+  // 编译产物默认落在仓库内 releases/，不许指到仓库外（父目录）
+  assert.equal(ps1Text.includes("Join-Path $root 'releases'"), true, "一键编译.ps1 默认输出应在仓库内 releases/");
+  assert.equal(ps1Text.includes("Split-Path $root -Parent"), false, "一键编译.ps1 默认输出不许放到仓库外");
+  const releaseText = readFileSync(join(here, "..", "tools", "make-release.mjs"), "utf8");
+  assert.equal(releaseText.includes('join(project, "releases")'), true, "make-release 默认输出应在仓库内 releases/");
+  assert.equal(releaseText.includes('join(project, "..", "releases")'), false, "make-release 默认输出不许放到仓库外");
   const batText = readFileSync(bat, "utf8");
   assert.equal(batText.includes("一键编译.ps1"), true, "一键编译.bat 应调用 一键编译.ps1");
   assert.equal(batText.includes("ExecutionPolicy Bypass"), true, "一键编译.bat 应绕过执行策略，否则双击会被拦");

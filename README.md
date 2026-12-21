@@ -74,7 +74,7 @@ Windows 上也可以直接双击仓库根目录的 **一键启动.bat**：同目
 
 开发时也可以双击 `Planora-dev.cmd`（与一键启动.bat 的源码形态同一条路：拉起本地服务 + 开浏览器 + 探测已有实例 + 端口自动递增）。这是**开发方式**，会出现一个控制台窗口用来关服务、看日志；绿色版不走这条路。
 
-**一键编译 exe**：Windows 上双击仓库根目录的 **一键编译.bat**（或在 PowerShell 里跑 `.\一键编译.ps1`）即可——它先检查 Node 18+ 与系统自带 csc，再调用下面的 `make-release.mjs` 打包、编译、组装、打 zip，最后报出 `Planora.exe` 与 zip 的路径并打开发布目录。可选参数：`-OutputRoot <目录>` 换输出位置、`-Shortcut <桌面 .lnk 路径>` 顺便建快捷方式、`-NoPause` 结束不等待回车。
+**一键编译 exe**：Windows 上双击仓库根目录的 **一键编译.bat**（或在 PowerShell 里跑 `.\一键编译.ps1`）即可——它先检查 Node 18+ 与系统自带 csc，再调用下面的 `make-release.mjs` 打包、编译、组装、打 zip，产物默认落在**仓库内的 `releases/planora_<版本>/`**（含 `Planora.exe`，另有同名 zip；`releases/` 已 gitignore，不进仓库），最后报出路径并打开发布目录。可选参数：`-OutputRoot <目录>` 换输出位置、`-Shortcut <桌面 .lnk 路径>` 顺便建快捷方式、`-NoPause` 结束不等待回车。
 
 跑测试与打包：
 
@@ -83,7 +83,7 @@ node --test                                               # 158 个用例，秒�
 node tools/build-portable.mjs <输出路径>                   # 打单文件 Planora.html
 node tools/verify-portable.mjs <Planora.html>             # 真实浏览器自检单文件版（18 项，file:// 兜底路径）
 node tools/verify-file-store.mjs http://localhost:5173/   # 真实浏览器自检文件存储（22 项，需先启动 exe）
-node tools/make-release.mjs                               # 单文件 HTML + csc 编译 exe + 组装 <输出根>/planora_<版本> 与 zip（默认根目录是工程旁的 releases/；许可与 docs/ 一并入包）
+node tools/make-release.mjs                               # 单文件 HTML + csc 编译 exe + 组装 <输出根>/planora_<版本> 与 zip（默认输出到仓库内的 releases/；许可与 docs/ 一并入包）
 ```
 
 编译 `Planora.exe` 只需要 .NET Framework 4.x 自带的 `csc`（Windows 自带，无需安装任何 SDK）。1.1.2 起界面由 WebView2 承载，所以还要引用随带的 WebView2 运行库（`tools/webview2/`，发布时一并拷贝到 exe 同目录）：

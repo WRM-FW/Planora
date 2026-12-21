@@ -21,8 +21,8 @@ data/Wastebasket.json
 data/Calendars.json
 data/WindowState.json
 
-# 发布包由 node tools/make-release.mjs 生成，默认落在工程旁的 releases/（本仓库之外），
-# 通过 GitHub Release 分发，不进 git。
+# 发布包由一键编译 / node tools/make-release.mjs 生成，默认落在仓库内的 releases/
+# （planora_<版本>/ 文件夹 + zip），通过 GitHub Release 分发，产物本身不进 git。
 /releases/
 *.zip
 

@@ -11,7 +11,7 @@
   免得两处构建步骤漂移。前提：Node 18+、Windows 自带的 .NET Framework 4.x（csc）。
 
 .PARAMETER OutputRoot
-  发布包输出根目录，默认是项目旁边的 releases 文件夹。
+  发布包输出根目录，默认是仓库内的 releases 文件夹（产物就在仓库里，不往外放）。
 
 .PARAMETER Shortcut
   可选：在这个路径建/更新一个指向 Planora.exe 的快捷方式（如桌面 .lnk）。
@@ -87,7 +87,7 @@ Write-Host ''
 
 # 3) 构建：全部交给 tools\make-release.mjs（打包 HTML、编译 exe、组装、打 zip、校验）
 if (-not $OutputRoot) {
-    $OutputRoot = Join-Path (Split-Path $root -Parent) 'releases'
+    $OutputRoot = Join-Path $root 'releases'
 }
 $releaseArgs = @($OutputRoot)
 if ($Shortcut) { $releaseArgs += $Shortcut }

@@ -3,7 +3,7 @@
  * 组装绿色版发布包（一条命令从源码到 zip）：
  *   1. 打单文件 Planora.html
  *   2. 用系统自带的 csc 编译 Planora.exe
- *   3. 陈列成 releases/Planora/Planora-<版本>/
+ *   3. 陈列成仓库内的 releases/planora_<版本>/（含 Planora.exe）
  *   4. 断言 exe 没有控制台子系统（这是「全程不出现黑窗」的机器可验证条件）
  *   5. 打 zip、打印指纹；可选：在指定位置建/更新快捷方式
  *
@@ -29,9 +29,9 @@ const wv2Refs = ["Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinF
 const wv2Ship = ["Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll"];
 
 const version = readVersion();
-// 发布物默认落在工程目录旁的 releases/（可用第一个参数指定别的位置），命名沿用
-// planora_<版本>；绝不放到桌面。
-const outRoot = resolve(process.argv[2] || join(project, "..", "releases"));
+// 发布物默认落在仓库内的 releases/（可用第一个参数指定别的位置），命名沿用
+// planora_<版本>；releases/ 已在 .gitignore 里，产物不进 git。
+const outRoot = resolve(process.argv[2] || join(project, "releases"));
 const stage = join(outRoot, "planora_" + version);
 const zipPath = join(outRoot, "planora_" + version + ".zip");
 
