@@ -74,10 +74,12 @@ Windows 上也可以直接双击仓库根目录的 **一键启动.bat**：同目
 
 开发时也可以双击 `Planora-dev.cmd`（与一键启动.bat 的源码形态同一条路：拉起本地服务 + 开浏览器 + 探测已有实例 + 端口自动递增）。这是**开发方式**，会出现一个控制台窗口用来关服务、看日志；绿色版不走这条路。
 
+**一键编译 exe**：Windows 上双击仓库根目录的 **一键编译.bat**（或在 PowerShell 里跑 `.\一键编译.ps1`）即可——它先检查 Node 18+ 与系统自带 csc，再调用下面的 `make-release.mjs` 打包、编译、组装、打 zip，最后报出 `Planora.exe` 与 zip 的路径并打开发布目录。可选参数：`-OutputRoot <目录>` 换输出位置、`-Shortcut <桌面 .lnk 路径>` 顺便建快捷方式、`-NoPause` 结束不等待回车。
+
 跑测试与打包：
 
 ```bash
-node --test                                               # 157 个用例，秒级跑完
+node --test                                               # 158 个用例，秒级跑完
 node tools/build-portable.mjs <输出路径>                   # 打单文件 Planora.html
 node tools/verify-portable.mjs <Planora.html>             # 真实浏览器自检单文件版（18 项，file:// 兜底路径）
 node tools/verify-file-store.mjs http://localhost:5173/   # 真实浏览器自检文件存储（22 项，需先启动 exe）
@@ -124,6 +126,7 @@ planora/
 ├── server.mjs                 零依赖静态服务器（导出工厂 + 可直接运行）
 ├── launch.mjs                 启动引导：起服务、探测已有实例、开浏览器
 ├── 一键启动.bat               一键入口：有 Planora.exe 先启它，否则检查 Node → 跑 launch.mjs
+├── 一键编译.bat / .ps1        一键编译：查 Node/csc → 跑 tools/make-release.mjs 出 exe 发布包
 ├── Planora-dev.cmd            开发用双击入口（检查 Node → 跑 launch.mjs）
 ├── package.json               type: module + start/dev/launch/test 脚本，无 dependencies
 ├── README.md                  本文件：设计与实现说明
@@ -203,7 +206,7 @@ planora/
 │   ├── fonts/                 本地打包的字体（Big Shoulders Display + Outfit，含 OFL 授权）
 │   └── icon.ico               快捷方式用的图标（墨框 + 朱色色条 + 三道墨线）
 │
-└── tests/                     15 个测试文件，157 个用例（含本机数据服务、便利贴/日历文档接口与 ICS 解析的 HTTP 契约测试）
+└── tests/                     15 个测试文件，158 个用例（含本机数据服务、便利贴/日历文档接口与 ICS 解析的 HTTP 契约测试）
 ```
 
 ---

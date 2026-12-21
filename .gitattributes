@@ -4,6 +4,7 @@
 # Windows 脚本必须 CRLF，否则 cmd.exe 解析会出问题。
 *.cmd text eol=crlf
 *.bat text eol=crlf
+*.ps1 text eol=crlf
 
 # 二进制：不许 git 动字节，也不要做 diff。
 *.woff2 binary

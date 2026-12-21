@@ -45,3 +45,19 @@ test("一键启动 bat 在仓库根目录：有 exe 先启 exe，源码目录走
   const release = readFileSync(join(here, "..", "tools", "make-release.mjs"), "utf8");
   assert.equal(release.includes("一键启动.bat"), true, "make-release 应把 一键启动.bat 打进发布包");
 });
+
+test("一键编译脚本在仓库根目录：ps1 查环境并调 make-release，bat 双击调用它", async function () {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const ps1 = join(here, "..", "一键编译.ps1");
+  const bat = join(here, "..", "一键编译.bat");
+  assert.equal(existsSync(ps1), true, "缺少 一键编译.ps1");
+  assert.equal(existsSync(bat), true, "缺少 一键编译.bat");
+  const ps1Text = readFileSync(ps1, "utf8");
+  // 构建逻辑只有一份：ps1 必须调 make-release，不许自己再写一套 csc 命令
+  assert.equal(ps1Text.includes("make-release.mjs"), true, "一键编译.ps1 应调用 tools/make-release.mjs");
+  assert.equal(ps1Text.includes("/target:winexe"), false, "一键编译.ps1 不应重复 make-release 的 csc 参数");
+  assert.equal(ps1Text.includes("Planora.exe"), true, "一键编译.ps1 应汇报 exe 产物路径");
+  const batText = readFileSync(bat, "utf8");
+  assert.equal(batText.includes("一键编译.ps1"), true, "一键编译.bat 应调用 一键编译.ps1");
+  assert.equal(batText.includes("ExecutionPolicy Bypass"), true, "一键编译.bat 应绕过执行策略，否则双击会被拦");
+});
