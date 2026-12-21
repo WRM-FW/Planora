@@ -4,6 +4,7 @@
 // 用法: node launch.mjs [--port 5173] [--no-open]
 import { spawn } from 'node:child_process';
 import { DEFAULT_PORT, startServer } from './server.mjs';
+import { APP_VERSION } from './src/config.js';
 
 const argv = process.argv.slice(2);
 const PORT_TRIES = 10;
@@ -61,7 +62,7 @@ function tryListen(port) {
 
 async function main() {
   console.log('');
-  line('Planora · 每日计划   v1.0.0');
+  line('Planora · 每日计划   v' + APP_VERSION);
 
   for (let i = 0; i < PORT_TRIES; i += 1) {
     const port = basePort + i;
@@ -71,7 +72,7 @@ async function main() {
     if (!result.error) {
       console.log('');
       line('服务已启动：' + url);
-      line('数据存在这台浏览器的本地存储里，刷新不会丢。');
+      line('数据存在程序目录的 data\\planora.json 里，关掉再打开不会丢。');
       line('关掉这个窗口就会停止服务（数据不受影响）。');
       console.log('');
       openBrowser(url);

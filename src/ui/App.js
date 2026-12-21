@@ -6,15 +6,15 @@ import { createPlanStore } from "../data/planStore.js";
 import { CALENDAR_REFRESH_MS } from "../config.js";
 import { createViewState, resolveTheme, nextTheme } from "../state/viewState.js";
 import { serializeArchive, parseArchive } from "../data/archive.js";
-import { buildDayView, summarize } from "../domain/schedule.js";
-import { occurrencesOn } from "../domain/recurrence.js";
-import { addDays, isValidDateKey, relativeDayLabel, todayKey } from "../domain/datetime.js";
+import { buildDayView, buildSevenDayView } from "../domain/schedule.js";
+import { isValidDateKey, todayKey } from "../domain/datetime.js";
 import { captureFocusKey, replace, restoreFocus } from "./dom.js";
 import { renderTools } from "./views/tools.js";
 import { renderBand } from "./views/band.js";
 import { renderSummary } from "./views/summary.js";
 import { renderTimeline } from "./views/timeline.js";
 import { renderLedger } from "./views/planList.js";
+import { renderWeek } from "./views/weekList.js";
 import { renderColophon } from "./views/colophon.js";
 import { createPlanDialog, suggestSlot } from "./views/planDialog.js";
 import { renderSticky, captureStickyCaret, restoreStickyCaret } from "./views/sticky.js";
@@ -22,7 +22,7 @@ import { createWasteDialog } from "./views/wasteDialog.js";
 import { createCalendarDialog } from "./views/calendarDialog.js";
 import { inkFor } from "../domain/note.js";
 
-const REGION_IDS = ["tools", "band", "summary", "rail", "ledger", "colophon", "sticky"];
+const REGION_IDS = ["tools", "band", "summary", "week", "rail", "ledger", "colophon", "sticky"];
 const NOTICE_MS = 6000;
 
 export function createApp(options) {
@@ -69,31 +69,29 @@ export function createApp(options) {
     return !!win.matchMedia("(prefers-color-scheme: dark)").matches;
   }
 
-  function dayStrip(plans, dateKey) {
-    const today = todayKey(clock());
-    return [-1, 0, 1].map(function (delta) {
-      const key = addDays(dateKey, delta);
-      const stats = summarize(occurrencesOn(plans, key));
-      const relative = relativeDayLabel(key, today);
-      return {
-        dateKey: key,
-        label: relative || (delta < 0 ? "前一天" : "后一天"),
-        total: stats.total,
-        done: stats.done,
-        isCurrent: delta === 0
-      };
-    });
-  }
-
   function buildContext() {
     const view = viewState.get();
     const plans = store.getPlans();
-    const events = calendarStore ? calendarStore.occurrencesOn(view.date) : [];
-    const dayView = buildDayView({ plans: plans, events: events, dateKey: view.date, filter: view.filter, now: clock() });
+    const now = clock();
+    // 外部事件按天取一次缓存住：单日视图和 7 天总览共用，不重复扫日历。
+    const eventCache = {};
+    function eventsForDate(dateKey) {
+      if (!(dateKey in eventCache)) {
+        eventCache[dateKey] = calendarStore ? calendarStore.occurrencesOn(dateKey) : [];
+      }
+      return eventCache[dateKey];
+    }
+    const dayView = buildDayView({
+      plans: plans, events: eventsForDate(view.date), dateKey: view.date, filter: view.filter, now: now
+    });
+    // 启动时 view.date 就是今天，总览即昨天、当天与未来 5 天；换焦点日窗口跟着平移。
+    const week = buildSevenDayView({
+      plans: plans, anchorDateKey: view.date, filter: view.filter, now: now, eventsForDate: eventsForDate
+    });
     return Object.assign({}, dayView, {
       view: view,
       theme: resolveTheme(view.theme, prefersDark()),
-      dayStrip: dayStrip(plans, view.date),
+      week: week,
       pendingDelete: pendingDelete,
       persistent: store.isPersistent(),
       storage: opts.status ? opts.status.get() : null,
@@ -113,6 +111,7 @@ export function createApp(options) {
     replace(regions.tools, renderTools(ctx));
     replace(regions.band, renderBand(ctx));
     replace(regions.summary, renderSummary(ctx));
+    replace(regions.week, renderWeek(ctx));
     replace(regions.rail, renderTimeline(ctx));
     replace(regions.ledger, renderLedger(ctx));
     replace(regions.colophon, renderColophon(ctx));
@@ -145,9 +144,18 @@ export function createApp(options) {
     }
   }
 
-  function openDialog(plan) {
+  function openDialog(plan, dateKey) {
     const slot = suggestSlot(clock());
-    dialog.openFor(plan, { date: viewState.getDate(), start: slot.start, end: slot.end });
+    dialog.openFor(plan, {
+      date: isValidDateKey(dateKey) ? dateKey : viewState.getDate(),
+      start: slot.start,
+      end: slot.end
+    });
+  }
+
+  // 总览里的条目带自己的日期；单日清单里也一样。没带才回落到焦点日。
+  function actionDate(node) {
+    return node && isValidDateKey(node.dataset.date) ? node.dataset.date : viewState.getDate();
   }
 
   function exportArchive() {
@@ -239,13 +247,13 @@ export function createApp(options) {
     "goto-date": function (node) { viewState.setDate(node.dataset.date); },
     "set-filter": function (node) { viewState.setFilter(node.dataset.filter); },
     "cycle-theme": function () { viewState.setTheme(nextTheme(viewState.getTheme())); },
-    "new-plan": function () { openDialog(null); },
+    "new-plan": function (node) { openDialog(null, node.dataset.date); },
     "edit-plan": function (node) {
       const plan = store.find(node.dataset.id);
       if (plan) openDialog(plan);
     },
-    "toggle-done": function (node) { store.toggleDone(node.dataset.id, viewState.getDate()); },
-    "cycle-status": function (node) { store.cycleStatus(node.dataset.id, viewState.getDate()); },
+    "toggle-done": function (node) { store.toggleDone(node.dataset.id, actionDate(node)); },
+    "cycle-status": function (node) { store.cycleStatus(node.dataset.id, actionDate(node)); },
     "request-delete": function (node) { pendingDelete = node.dataset.id; render(); },
     "cancel-delete": function () { pendingDelete = null; render(); },
     "confirm-delete": function (node) {

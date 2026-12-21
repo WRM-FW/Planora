@@ -5,7 +5,7 @@
 
 export const APP_NAME = "Planora";
 export const APP_NAME_LATIN = "PLANORA";
-export const APP_VERSION = "1.2.0";
+export const APP_VERSION = "1.3.0";
 
 /** localStorage 键。数据与视图偏好分开存，清视图不会丢数据。 */
 export const DATA_KEY = "planora/plans/v1";
@@ -92,5 +92,12 @@ export const THEME_LABEL = { auto: "跟随系统", day: "日间油墨", night: "
 
 /** 一天时间轴默认显示 06:00–22:00，有计划越界时自动扩边。 */
 export const DEFAULT_WINDOW = { startHour: 6, endHour: 22 };
+
+/**
+ * 启动总览的 7 天窗口：焦点日往前 1 天、往后 5 天。
+ * 每次打开焦点日都是今天，所以一打开就是昨天、当天与未来 5 天。
+ */
+export const OVERVIEW_DAYS_BEFORE = 1;
+export const OVERVIEW_DAYS_AFTER = 5;
 export const REPEAT_IDS = ["none", "daily"];
 export const REPEAT_LABEL = { none: "不重复", daily: "每天重复" };

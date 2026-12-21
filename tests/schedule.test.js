@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildDayView, computeWindow, countByFilter, filterOccurrences,
+  buildDayView, buildSevenDayView, computeWindow, countByFilter, filterOccurrences,
   packLanes, resolveInterval, sortOccurrences, summarize
 } from "../src/domain/schedule.js";
 
@@ -169,4 +169,98 @@ test("buildDayView 空的一天", function () {
   assert.equal(view.hasPlans, false);
   assert.equal(view.visible.length, 0);
   assert.equal(view.stats.rate, 0);
+});
+
+test("buildSevenDayView 启动窗口是昨天、当天与未来 5 天，共 7 天", function () {
+  const now = new Date(2026, 11, 21, 18, 0); // 2026-12-21
+  const week = buildSevenDayView({ plans: [], anchorDateKey: "2026-12-21", now: now });
+  assert.equal(week.days.length, 7);
+  assert.deepEqual(week.days.map(function (d) { return d.dateKey; }), [
+    "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23",
+    "2026-12-24", "2026-12-25", "2026-12-26"
+  ]);
+  assert.equal(week.startDateKey, "2026-12-20");
+  assert.equal(week.endDateKey, "2026-12-26");
+  assert.deepEqual(week.days.map(function (d) { return d.relativeLabel; }),
+    ["昨天", "今天", "明天", "后天", "", "", ""]);
+  assert.equal(week.days[0].isPastDay, true);
+  assert.equal(week.days[1].isToday, true);
+  assert.equal(week.days[1].isAnchor, true);
+  // 没安排的日子也保留成列，不隐藏
+  assert.equal(week.days.every(function (d) { return d.items.length === 0 && !d.hasPlans; }), true);
+  assert.equal(week.stats.total, 0);
+});
+
+test("buildSevenDayView 跨月跨年窗口不断档，换焦点日整窗平移", function () {
+  const now = new Date(2026, 11, 21, 18, 0);
+  const week = buildSevenDayView({ plans: [], anchorDateKey: "2027-01-01", now: now });
+  assert.deepEqual(week.days.map(function (d) { return d.dateKey; }), [
+    "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03",
+    "2027-01-04", "2027-01-05", "2027-01-06"
+  ]);
+  assert.equal(week.days[1].isAnchor, true);
+  assert.equal(week.days.some(function (d) { return d.isToday; }), false);
+});
+
+test("buildSevenDayView 逐日归位：单次计划、每天重复与逐日完成状态", function () {
+  const now = new Date(2026, 11, 21, 18, 0);
+  const plans = [
+    plan({ id: "yesterday", date: "2026-12-20", start: "20:00", end: "21:00", status: "done" }),
+    plan({ id: "future", date: "2026-12-26", start: "09:00", end: "10:00" }),
+    plan({ id: "outside", date: "2026-12-27", start: "09:00", end: "10:00" }),
+    plan({
+      id: "daily", date: "2026-12-01", start: "07:30", end: "08:00",
+      repeat: "daily", overrides: { "2026-12-21": "done" }
+    })
+  ];
+  const week = buildSevenDayView({ plans: plans, anchorDateKey: "2026-12-21", now: now });
+  const ids = week.days.map(function (d) { return d.items.map(function (i) { return i.id; }); });
+  assert.deepEqual(ids[0], ["daily", "yesterday"]); // 按开始时间排
+  assert.deepEqual(ids[6], ["daily", "future"]);
+  assert.equal(ids.flat().includes("outside"), false);
+  // 重复计划在总览里每列带自己的 dateKey 与当天状态，勾选不会误改焦点日
+  assert.equal(week.days[1].items[0].dateKey, "2026-12-21");
+  assert.equal(week.days[1].items[0].status, "done");
+  assert.equal(week.days[2].items[0].dateKey, "2026-12-22");
+  assert.equal(week.days[2].items[0].status, "todo");
+  assert.equal(week.stats.total, 9); // 昨天 1 + 未来第 5 天 1 + 重复 7
+  assert.equal(week.stats.done, 2);
+  assert.equal(week.visibleTotal, 9);
+});
+
+test("buildSevenDayView 筛选作用于 7 天，外部事件逐日混排且不进完成统计", function () {
+  const now = new Date(2026, 11, 21, 10, 0);
+  const plans = [
+    plan({ id: "open", date: "2026-12-22", start: "09:00", end: "10:00" }),
+    plan({ id: "done", date: "2026-12-22", start: "11:00", end: "12:00", status: "done" })
+  ];
+  const eventsForDate = function (dateKey) {
+    return dateKey === "2026-12-22"
+      ? [{ id: "ev1", title: "外部会议", date: dateKey, start: "10:00", end: "11:00", priority: "medium", status: "todo", repeat: "none", calendarName: "工作" }]
+      : [];
+  };
+  const all = buildSevenDayView({ plans: plans, anchorDateKey: "2026-12-21", now: now, eventsForDate: eventsForDate });
+  assert.deepEqual(all.days[2].items.map(function (i) { return i.id; }), ["open", "ev1", "done"]);
+  assert.equal(all.days[2].items[1].isEvent, true);
+  assert.equal(all.eventTotal, 1);
+  assert.equal(all.stats.total, 2); // 事件不算计划
+  assert.equal(all.stats.done, 1);
+
+  const doneOnly = buildSevenDayView({
+    plans: plans, anchorDateKey: "2026-12-21", filter: "done", now: now, eventsForDate: eventsForDate
+  });
+  assert.deepEqual(doneOnly.days[2].items.map(function (i) { return i.id; }), ["done"]); // 已完成筛选下事件不出现
+  assert.equal(doneOnly.visibleTotal, 1);
+  assert.equal(doneOnly.stats.total, 2); // 全量统计不受筛选影响
+});
+
+test("buildSevenDayView 的「进行中」只标今天那一列", function () {
+  const now = new Date(2026, 11, 21, 10, 0);
+  const plans = [
+    plan({ id: "today-now", date: "2026-12-21", start: "09:30", end: "11:00" }),
+    plan({ id: "tomorrow-same-time", date: "2026-12-22", start: "09:30", end: "11:00" })
+  ];
+  const week = buildSevenDayView({ plans: plans, anchorDateKey: "2026-12-21", now: now });
+  assert.equal(week.days[1].items[0].isNow, true);
+  assert.equal(week.days[2].items[0].isNow, false);
 });

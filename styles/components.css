@@ -58,25 +58,6 @@
 }
 .input--date { padding: 5px 8px; font-size: 13px; }
 
-.daystrip { display: flex; gap: 10px; flex-wrap: wrap; }
-.ticket {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 6px 12px;
-  border: var(--line) solid var(--band-edge);
-  background: transparent;
-  color: inherit;
-  transition: transform 0.08s linear;
-}
-.ticket:hover { transform: translate(-1px, -1px); }
-.ticket__label { font-size: 12px; letter-spacing: 0.16em; }
-.ticket__count { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
-.ticket__done { font-size: 11px; letter-spacing: 0.08em; opacity: 0.7; }
-.ticket.is-current { background: var(--ink-onband); color: var(--ink-band); border-color: var(--ink-onband); }
-.ticket.is-complete .ticket__count { color: var(--ink-accent); }
-.ticket.is-current.is-complete .ticket__count { color: var(--ink-band); }
-
 .filters { display: flex; border: var(--line) solid var(--band-edge); }
 .filter {
   display: flex;
@@ -283,6 +264,159 @@
 .chip--doing { --st-ink: var(--st-doing); background: var(--st-doing); color: var(--st-doing-on); }
 .chip--done { --st-ink: var(--st-done); background: var(--st-done); color: var(--st-done-on); }
 .chip--done .chip__dot { background: var(--st-done-on); }
+
+/* ---------- 七天总览 ---------- */
+.panel--week .panel__title { white-space: nowrap; }
+.panel--week .panel__meta { text-align: right; }
+.week__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
+}
+.week__day {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 190px;
+  padding: 10px;
+  border: var(--line) solid var(--ink-rule);
+  background: var(--sheet-hi);
+}
+.week__day.is-pastday { opacity: 0.78; }
+.week__day.is-today {
+  border-color: var(--ink-text);
+  border-top: 6px solid var(--ink-accent);
+  box-shadow: var(--reg) var(--reg) 0 var(--ink-accent);
+  opacity: 1;
+}
+.week__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 1px 8px;
+  padding: 6px 8px;
+  border: var(--line) solid transparent;
+  background: transparent;
+  color: var(--ink-text);
+  text-align: left;
+  transition: transform 0.08s linear;
+}
+.week__head:hover { transform: translate(-1px, -1px); border-color: var(--ink-rule); }
+.week__day.is-anchor .week__head {
+  background: var(--ink-band);
+  color: var(--ink-onband);
+  border-color: var(--ink-band);
+}
+.week__rel { font-size: 12px; font-weight: 600; letter-spacing: 0.18em; }
+.week__day.is-today .week__rel { color: var(--ink-accent); }
+.week__day.is-anchor .week__rel { color: inherit; }
+.week__daynum {
+  grid-row: span 2;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 0.95;
+}
+.week__datemeta { font-size: 11px; letter-spacing: 0.06em; color: var(--ink-dim); }
+.week__day.is-anchor .week__datemeta { color: inherit; opacity: 0.78; }
+.week__count {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--ink-dim);
+}
+.week__day.is-anchor .week__count { color: inherit; opacity: 0.78; }
+.week__day.is-complete .week__count { color: var(--ink-accent); font-weight: 600; }
+.week__day.is-anchor.is-complete .week__count { color: inherit; }
+
+.week__items { display: flex; flex-direction: column; gap: 7px; list-style: none; margin: 0; padding: 0; }
+.week__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 7px;
+  padding: 7px 8px;
+  border: var(--line) solid var(--ink-rule);
+  border-left: 6px solid var(--pr-ink, var(--ink-rule));
+  background: var(--card-bg);
+}
+.week__item.is-done { background: var(--sheet-lo); }
+.week__item.is-done .week__title { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--ink-dim); }
+.week__item.is-past:not(.is-done) { opacity: 0.85; }
+.week__item.is-now { border-color: var(--ink-accent); box-shadow: 3px 3px 0 var(--ink-accent); }
+.week__stamp {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border: var(--line) solid var(--ink-text);
+  background: var(--sheet);
+  color: var(--ink-dim);
+  transition: transform 0.08s linear;
+}
+.week__stamp:hover { transform: translate(-1px, -1px); }
+.week__stamp.is-pressed { background: var(--st-done); color: var(--st-done-on); }
+.week__main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-text);
+  text-align: left;
+}
+.week__main:not(.week__main--readonly):hover .week__title { text-decoration: underline; text-underline-offset: 2px; }
+.week__time { font-family: var(--font-display); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+.week__title { font-size: 13px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.week__meta { font-size: 11px; color: var(--ink-dim); letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.week__item--event {
+  border-style: dashed;
+  border-color: var(--ev-color, var(--ink-sky));
+  border-left-color: var(--ev-color, var(--ink-sky));
+}
+.week__eventmark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border: var(--line) dashed var(--ev-color, var(--ink-sky));
+  color: var(--ev-color, var(--ink-sky));
+}
+.week__empty {
+  margin: 0;
+  padding: 10px 8px;
+  border: var(--line) dashed var(--ink-rule);
+  font-size: 12px;
+  color: var(--ink-dim);
+  text-align: center;
+}
+.week__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: auto;
+  padding: 5px 8px;
+  border: var(--line) dashed var(--ink-rule);
+  background: transparent;
+  color: var(--ink-dim);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+.week__add:hover { border-color: var(--ink-text); border-style: solid; color: var(--ink-text); }
+
+@media (max-width: 1080px) {
+  .week__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .week__grid { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .week__day { min-height: 0; }
+}
 
 /* ---------- 空状态 ---------- */
 .empty { padding: 30px 20px 38px; text-align: center; }

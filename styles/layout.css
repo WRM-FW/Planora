@@ -1,4 +1,4 @@
-/* 版面：报头 → 信息带 → 统计 → 工作区（时间轴 + 清单）→ 版权条 */
+/* 版面：报头 → 信息带 + 统计 + 便利贴 → 七天总览 → 工作区（时间轴 + 清单）→ 版权条 */
 .shell {
   position: relative;
   z-index: 1;
@@ -53,11 +53,6 @@
 .band__rows { padding-bottom: 2px; }
 .band__row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .band__row--main { justify-content: space-between; padding-bottom: 14px; }
-.band__row--strip {
-  gap: 10px;
-  padding: 12px 0 14px;
-  border-top: var(--line) solid var(--band-edge);
-}
 
 /* 顶部三模块：左列（日期带①+统计②）在上，便利贴③在右并跨两模块的高度 */
 .top-grid {
@@ -83,6 +78,9 @@
   font-size: 13px;
   color: var(--ink-dim);
 }
+
+/* 七天总览：整行宽度，昨天到未来 5 天一列一天 */
+.week { margin-top: 22px; }
 
 /* 工作区：左边时间安排，右边计划清单 */
 .workspace {

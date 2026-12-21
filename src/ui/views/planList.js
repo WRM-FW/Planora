@@ -21,7 +21,7 @@ function stampButton(item) {
       "aria-label": (pressed ? "取消完成：" : "标记完成：") + item.plan.title,
       title: pressed ? "取消完成" : "标记完成"
     },
-    data: { action: "toggle-done", id: item.plan.id, focusKey: "stamp-" + item.plan.id }
+    data: { action: "toggle-done", id: item.plan.id, date: item.dateKey, focusKey: "stamp-" + item.plan.id }
   }, [pressed ? icon("check", { size: 15, weight: 3 }) : null]);
 }
 
@@ -34,7 +34,7 @@ function actionRow(item) {
         title: "点击切换状态",
         "aria-label": item.plan.title + " 当前" + STATUS_LABEL[item.status] + "，点击切换"
       },
-      data: { action: "cycle-status", id: item.plan.id, focusKey: "chip-" + item.plan.id }
+      data: { action: "cycle-status", id: item.plan.id, date: item.dateKey, focusKey: "chip-" + item.plan.id }
     }, [
       el("span", { class: "chip__dot", attrs: { "aria-hidden": "true" } }),
       el("span", { class: "chip__text", text: STATUS_LABEL[item.status] })

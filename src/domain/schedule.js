@@ -1,9 +1,12 @@
 /**
- * 派生层：把「所有计划 + 某一天 + 筛选」算成一份可以直接渲染的当日视图模型。
+ * 派生层：把「所有计划 + 某一天 + 筛选」算成可以直接渲染的视图模型，
+ * 单日一份（buildDayView），启动总览的 7 天再拼一份（buildSevenDayView）。
  * UI 只读这份结果，不再自己判断业务规则 —— 这是本项目「UI / 逻辑 / 数据」分层的落点。
  */
-import { DEFAULT_WINDOW } from "../config.js";
-import { minutesFromTime, nowMinutes, todayKey, formatClock } from "./datetime.js";
+import { DEFAULT_WINDOW, OVERVIEW_DAYS_AFTER, OVERVIEW_DAYS_BEFORE } from "../config.js";
+import {
+  addDays, diffDays, minutesFromTime, nowMinutes, relativeDayLabel, todayKey, formatClock
+} from "./datetime.js";
 import { occurrencesOn } from "./recurrence.js";
 import { priorityRank } from "./plan.js";
 
@@ -193,5 +196,85 @@ export function buildDayView(input) {
     hasPlans: decorated.length > 0,
     hasEvents: decoratedEvents.length > 0,
     current: current
+  };
+}
+
+/**
+ * 7 天总览视图模型：焦点日往前 OVERVIEW_DAYS_BEFORE 天、往后 OVERVIEW_DAYS_AFTER 天。
+ * 启动时焦点日就是今天，所以一打开直接看到昨天、当天与未来 5 天的全部日程，
+ * 不用逐天点。换焦点日（←/→/跳转）整个窗口跟着平移，焦点日始终在第 2 列。
+ *
+ * 逐日复用 buildDayView：排序、筛选、「现在/已过」标记、统计口径与单日视图完全一致；
+ * 外部事件同样只读混排、不进完成统计，「已完成」筛选下不出现。
+ * @param {{plans: Array, anchorDateKey?: string, filter?: string, now?: Date,
+ *          eventsForDate?: function(string): Array}} input
+ */
+export function buildSevenDayView(input) {
+  const src = input || {};
+  const plans = src.plans || [];
+  const now = src.now || new Date();
+  const anchorDateKey = src.anchorDateKey || todayKey(now);
+  const filter = src.filter || "all";
+  const today = todayKey(now);
+  const eventsForDate = typeof src.eventsForDate === "function"
+    ? src.eventsForDate
+    : function () { return []; };
+
+  const days = [];
+  for (let offset = -OVERVIEW_DAYS_BEFORE; offset <= OVERVIEW_DAYS_AFTER; offset += 1) {
+    const dateKey = addDays(anchorDateKey, offset);
+    const day = buildDayView({
+      plans: plans,
+      events: eventsForDate(dateKey) || [],
+      dateKey: dateKey,
+      filter: filter,
+      now: now
+    });
+    const shownEvents = filter === "done" ? [] : day.events;
+    // 计划与事件按开始时间穿插，和单日清单的排法一致；每一项都带自己的 dateKey，
+    // 总览里勾选/切换状态时按那一天生效，重复计划不会误改到焦点日。
+    const items = sortOccurrences(day.visible.concat(shownEvents));
+    days.push({
+      dateKey: dateKey,
+      offset: offset,
+      relativeLabel: relativeDayLabel(dateKey, today),
+      isToday: dateKey === today,
+      isAnchor: offset === 0,
+      isPastDay: diffDays(dateKey, today) < 0,
+      items: items,
+      visible: day.visible,
+      events: shownEvents,
+      stats: day.stats,
+      counts: day.counts,
+      hasPlans: day.hasPlans,
+      hasEvents: day.hasEvents
+    });
+  }
+
+  // stats 是 7 天原生计划的全量统计（不受筛选影响，和单日 stats 口径一致）；
+  // visibleTotal 才是筛选后真正摆在总览里的计划条数。
+  const stats = { total: 0, done: 0, doing: 0, todo: 0, open: 0, rate: 0 };
+  let visibleTotal = 0;
+  let eventTotal = 0;
+  days.forEach(function (day) {
+    stats.total += day.stats.total;
+    stats.done += day.stats.done;
+    stats.doing += day.stats.doing;
+    stats.todo += day.stats.todo;
+    visibleTotal += day.visible.length;
+    eventTotal += day.events.length;
+  });
+  stats.open = stats.total - stats.done;
+  stats.rate = stats.total === 0 ? 0 : Math.round((stats.done / stats.total) * 100);
+
+  return {
+    anchorDateKey: anchorDateKey,
+    todayKey: today,
+    startDateKey: days[0].dateKey,
+    endDateKey: days[days.length - 1].dateKey,
+    days: days,
+    stats: stats,
+    visibleTotal: visibleTotal,
+    eventTotal: eventTotal
   };
 }

@@ -11,7 +11,12 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 const ENTRY = "src/main.js";
-const VERSION = "1.2.0";
+// 版本只认 src/config.js 的 APP_VERSION（与 make-release 同一口径），不在这里再写死一份。
+const VERSION = (function () {
+  const m = /APP_VERSION\s*=\s*"([^"]+)"/.exec(readFileSync(resolve(ROOT, "src", "config.js"), "utf8"));
+  if (!m) throw new Error("读不到 src/config.js 里的 APP_VERSION");
+  return m[1];
+})();
 
 const MIME = {
   ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf",

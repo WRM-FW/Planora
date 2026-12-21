@@ -103,6 +103,8 @@ rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 const items = [
   [exePath, "Planora.exe"],
+  // 一键启动：发布包里双击它就是启动同目录的 Planora.exe；源码目录里则走 Node 启动。
+  [join(project, "一键启动.bat"), "一键启动.bat"],
   [htmlPath, "Planora.html"],
   [iconPath, "icon.ico"],
   [join(project, "使用说明.txt"), "使用说明.txt"],

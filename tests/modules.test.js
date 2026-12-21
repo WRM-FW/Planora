@@ -29,7 +29,19 @@ test("src 下每个模块都能被导入，且至少导出一个符号（顺带�
 test("入口组合根引用的区域与 index.html 一致", async function () {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(join(here, "..", "index.html"), "utf8");
-  ["tools", "band", "summary", "rail", "ledger", "colophon", "dialog-root"].forEach(function (id) {
+  ["tools", "band", "summary", "week", "rail", "ledger", "colophon", "dialog-root"].forEach(function (id) {
     assert.equal(html.includes('id="' + id + '"'), true, "index.html 缺少 #" + id);
   });
+});
+
+test("一键启动 bat 在仓库根目录：有 exe 先启 exe，源码目录走 Node 启动", async function () {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const bat = join(here, "..", "一键启动.bat");
+  assert.equal(existsSync(bat), true, "缺少 一键启动.bat");
+  const text = readFileSync(bat, "utf8");
+  assert.equal(text.includes("Planora.exe"), true, "bat 应优先启动同目录的 Planora.exe");
+  assert.equal(text.includes("launch.mjs"), true, "bat 在源码目录应走 launch.mjs");
+  // 发布包也要带上它，否则解压后没有一键入口
+  const release = readFileSync(join(here, "..", "tools", "make-release.mjs"), "utf8");
+  assert.equal(release.includes("一键启动.bat"), true, "make-release 应把 一键启动.bat 打进发布包");
 });
