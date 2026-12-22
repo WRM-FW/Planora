@@ -1,24 +1,15 @@
 /**
- * 视图状态：当前看哪一天、用哪个筛选、什么主题。
+ * 视图状态：当前看哪一天、用哪个筛选。主题直接跟随系统，不提供手动切换。
  * 与计划数据分开存 —— 清掉偏好不会影响计划。
- * 每次打开都从「今天」开始（这是每天都要用的工具），只记住筛选项与主题。
+ * 每次打开都从「今天」开始（这是每天都要用的工具），只记住筛选项。
  */
-import { FILTER_IDS, LEGACY_VIEW_KEYS, THEMES, VIEW_KEY } from "../config.js";
+import { FILTER_IDS, LEGACY_VIEW_KEYS, VIEW_KEY } from "../config.js";
 import { createJsonStore } from "../data/storage.js";
 import { addDays, isValidDateKey, todayKey } from "../domain/datetime.js";
 
-/** 偏好 -> 实际生效的调色板；auto 跟随系统。 */
-export function resolveTheme(preference, prefersDark) {
-  const pref = THEMES.indexOf(preference) >= 0 ? preference : "auto";
-  if (pref === "day") return "day";
-  if (pref === "night") return "night";
+/** 主题直接跟随系统：系统深色用夜间调色板，否则日间。 */
+export function resolveTheme(prefersDark) {
   return prefersDark ? "night" : "day";
-}
-
-/** 点一次主题按钮的循环：跟随系统 -> 日间 -> 夜间 -> 跟随系统。 */
-export function nextTheme(theme) {
-  const i = THEMES.indexOf(theme);
-  return i < 0 ? "auto" : THEMES[(i + 1) % THEMES.length];
 }
 
 export function createViewState(options) {
@@ -34,18 +25,16 @@ export function createViewState(options) {
   const listeners = new Set();
   const state = {
     date: todayKey(now()),
-    filter: "all",
-    theme: "auto"
+    filter: "all"
   };
 
   const stored = persistence.read();
   if (stored.data) {
     if (FILTER_IDS.indexOf(stored.data.filter) >= 0) state.filter = stored.data.filter;
-    if (THEMES.indexOf(stored.data.theme) >= 0) state.theme = stored.data.theme;
   }
 
   function snapshot() {
-    return { date: state.date, filter: state.filter, theme: state.theme };
+    return { date: state.date, filter: state.filter };
   }
 
   function emit() {
@@ -53,7 +42,7 @@ export function createViewState(options) {
   }
 
   function persist() {
-    persistence.write({ filter: state.filter, theme: state.theme });
+    persistence.write({ filter: state.filter });
   }
 
   function setDate(dateKey) {
@@ -71,22 +60,13 @@ export function createViewState(options) {
     return true;
   }
 
-  function setTheme(theme) {
-    if (THEMES.indexOf(theme) < 0 || theme === state.theme) return false;
-    state.theme = theme;
-    persist();
-    emit();
-    return true;
-  }
 
   return {
     get: snapshot,
     getDate: function () { return state.date; },
     getFilter: function () { return state.filter; },
-    getTheme: function () { return state.theme; },
     setDate: setDate,
     setFilter: setFilter,
-    setTheme: setTheme,
     step: function (delta) { return setDate(addDays(state.date, delta)); },
     today: function () { return setDate(todayKey(now())); },
     subscribe: function (fn) {

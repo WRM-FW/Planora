@@ -1,26 +1,10 @@
-/** 页头工具区：主题换色 + 新增计划。 */
-import { THEME_LABEL } from "../../config.js";
+/** 页头工具区：日历管理 + 新增计划。主题跟随系统，无手动切换。 */
 import { el, frag, icon } from "../dom.js";
 
 export function renderTools(ctx) {
-  const preference = ctx.view.theme;
-  const label = THEME_LABEL[preference] || "跟随系统";
-  const resolved = ctx.theme;
   const cals = ctx.calendars ? ctx.calendars.list : [];
   const shown = cals.filter(function (c) { return c.enabled; }).length;
   return frag([
-    el("button", {
-      class: "btn btn--ghost",
-      attrs: {
-        type: "button",
-        title: "主题：" + label + "（点击切换）",
-        "aria-label": "切换主题，当前" + label
-      },
-      data: { action: "cycle-theme", focusKey: "theme", theme: preference }
-    }, [
-      icon(resolved === "night" ? "moon" : "sun", { size: 16 }),
-      el("span", { class: "btn__label", text: label })
-    ]),
     el("button", {
       class: "btn btn--ghost",
       attrs: {

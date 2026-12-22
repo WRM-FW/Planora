@@ -66,7 +66,7 @@ export function renderColophon(ctx) {
           data: { action: "import-file" }
         })
       ]),
-      el("span", { class: "colophon__keys", text: "← → 换天 · T 回到今天 · N 新建" })
+      el("span", { class: "colophon__keys", text: "← → 换天 · Shift+← → 换七天 · T 回到今天 · N 新建" })
     ]),
     el("p", {
       class: "colophon__meta",

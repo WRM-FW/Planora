@@ -4,7 +4,6 @@
  * 列里的计划可直接勾选完成、点标题编辑；外部日历事件只读混排。
  * 勾选按条目自己的 dateKey 生效 —— 重复计划在总览里改的是那一天，不是焦点日。
  */
-import { STATUS_LABEL } from "../../config.js";
 import { dayNumber, formatDateLabel, formatMonthDay, weekdayLabel } from "../../domain/datetime.js";
 import { el, icon } from "../dom.js";
 
@@ -53,8 +52,7 @@ function planRow(item) {
   if (item.isNow) classes.push("is-now");
   if (item.isPast) classes.push("is-past");
 
-  const meta = [STATUS_LABEL[item.status]];
-  if (plan.repeat === "daily") meta.push("每天");
+  const meta = [];
   if (item.isNow) meta.push("进行中");
 
   return el("li", { class: classes.join(" ") }, [
@@ -73,9 +71,8 @@ function planRow(item) {
         focusKey: "week-edit-" + item.dateKey + "-" + plan.id
       }
     }, [
-      el("span", { class: "week__time", text: plan.start + " – " + plan.end }),
       el("span", { class: "week__title", text: plan.title }),
-      el("span", { class: "week__meta", text: meta.join(" · ") })
+      el("span", { class: "week__time", text: plan.start + " – " + plan.end + (meta.length ? " · " + meta.join(" · ") : "") })
     ])
   ]);
 }
@@ -94,9 +91,8 @@ function eventRow(item) {
     el("span", { class: "week__eventmark", attrs: { "aria-hidden": "true", title: "来自外部日历" } },
       [icon("clock", { size: 12 })]),
     el("div", { class: "week__main week__main--readonly" }, [
-      el("span", { class: "week__time", text: plan.start + " – " + plan.end }),
       el("span", { class: "week__title", text: plan.title }),
-      el("span", { class: "week__meta", text: meta.join(" · ") })
+      el("span", { class: "week__time", text: plan.start + " – " + plan.end + (meta.length ? " · " + meta.join(" · ") : "") })
     ])
   ]);
 }
@@ -122,31 +118,35 @@ function dayColumn(day, ctx) {
 
   return el("article", { class: classes.join(" "), attrs: { "aria-label": formatDateLabel(day.dateKey) } }, [
     dayHead(day),
-    body,
-    el("button", {
-      class: "week__add",
-      attrs: {
-        type: "button",
-        "aria-label": "在 " + formatDateLabel(day.dateKey) + " 新增计划"
-      },
-      data: { action: "new-plan", date: day.dateKey, focusKey: "week-add-" + day.dateKey }
-    }, [icon("plus", { size: 13 }), el("span", { text: "新增" })])
+    body
   ]);
+}
+
+function weekNavButton(action, label, focusKey) {
+  return el("button", {
+    class: "btn btn--sm week__nav",
+    attrs: { type: "button", "aria-label": label, title: label + "（Shift + 方向键）" },
+    data: { action: action, focusKey: focusKey }
+  }, [el("span", { text: action === "prev-week" ? "<<" : ">>" })]);
 }
 
 export function renderWeek(ctx) {
   const week = ctx.week;
   const parts = [
     formatMonthDay(week.startDateKey) + " – " + formatMonthDay(week.endDateKey),
-    "计划 " + week.stats.total + " 条 · 已完成 " + week.stats.done + " 条"
+    week.stats.done + "/" + week.stats.total + " 已完成"
   ];
   if (week.eventTotal) parts.push("日历事件 " + week.eventTotal + " 条");
-  if (ctx.view.filter !== "all") parts.push("筛选后显示 " + week.visibleTotal + " 条计划");
+  if (ctx.view.filter !== "all") parts.push("筛选后 " + week.visibleTotal + " 条");
 
   return el("section", { class: "panel panel--week" }, [
     el("header", { class: "panel__head" }, [
       el("h2", { class: "panel__title", text: "七天日程" }),
-      el("span", { class: "panel__meta", text: "昨天 · 当天 · 未来 5 天　" + parts.join(" · ") })
+      el("span", { class: "panel__meta", text: parts.join(" · ") }),
+      el("div", { class: "week__navs" }, [
+        weekNavButton("prev-week", "上一个七天", "prev-week"),
+        weekNavButton("next-week", "下一个七天", "next-week")
+      ])
     ]),
     el("div", { class: "week__grid" }, week.days.map(function (day) {
       return dayColumn(day, ctx);

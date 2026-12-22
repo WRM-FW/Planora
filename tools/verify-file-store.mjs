@@ -171,9 +171,9 @@ try {
   const keys3 = await waitForFile(function (k) { return plansIn(k).length === 0; });
   check("删除后文件同步", plansIn(keys3).length === 0, JSON.stringify(plansIn(keys3)).slice(0, 200));
 
-  await clickText("油墨|跟随系统");
-  const keys4 = await waitForFile(function (k) { return typeof k[VIEW_KEY] === "string" && k[VIEW_KEY].indexOf("theme") >= 0; });
-  check("主题偏好写进数据文件", typeof keys4[VIEW_KEY] === "string", String(keys4[VIEW_KEY]).slice(0, 160));
+  await clickText("^未完成");
+  const keys4 = await waitForFile(function (k) { return typeof k[VIEW_KEY] === "string" && k[VIEW_KEY].indexOf("filter") >= 0; });
+  check("筛选偏好写进数据文件", typeof keys4[VIEW_KEY] === "string", String(keys4[VIEW_KEY]).slice(0, 160));
 
   /* ---------- 二、旧浏览器数据自动迁进来 ---------- */
   const injected = await q("localStorage.setItem('" + DATA_KEY + "', " + JSON.stringify(legacyPayload) + "); localStorage.removeItem('planora/migrated/v1'); (localStorage.getItem('" + DATA_KEY + "')||'').length");

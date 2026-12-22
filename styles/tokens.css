@@ -16,37 +16,41 @@
   --font-display: "Big Shoulders Display", "Oswald", "Haettenschweiler", "Arial Narrow", "Microsoft YaHei UI", sans-serif;
   --font-sans: "Outfit", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Hiragino Sans GB", system-ui, sans-serif;
 
-  --reg: 3px;        /* 套印偏移：硬阴影的位移量 */
-  --line: 2px;       /* 油墨描边宽度 */
+  --reg: 0px;        /* 旧套印偏移已退役：阴影改柔和投影 */
+  --line: 1px;       /* 描边宽度：细线，不抢内容 */
+  --radius: 14px;    /* 面板圆角 */
+  --radius-sm: 10px; /* 卡片/输入框圆角 */
+  --shadow: 0 1px 2px rgba(38, 49, 59, 0.05), 0 10px 28px rgba(38, 49, 59, 0.07);
+  --shadow-sm: 0 1px 2px rgba(38, 49, 59, 0.06);
   --gap: 16px;
-  --shell: 1320px;
+  --shell: 1380px;
   --grain-img: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'180'%20height%3D'180'%3E%3Cfilter%20id%3D'g'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'0.85'%20numOctaves%3D'4'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20type%3D'saturate'%20values%3D'0'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'180'%20height%3D'180'%20filter%3D'url(%23g)'%20opacity%3D'0.62'%2F%3E%3C%2Fsvg%3E");
 }
 
 :root[data-theme="day"] {
   color-scheme: light;
 
-  --sheet: #F2E8D2;
-  --sheet-hi: #FAF5E7;
-  --sheet-lo: #E7DABD;
+  --sheet: #F8F5EF;
+  --sheet-hi: #FFFEFA;
+  --sheet-lo: #EFE7D6;
 
-  --ink-rule: #C6B99B;
+  --ink-rule: #E0D5BE;
   --ink-sky: #7FB3C8;
   --ink-deep: #2F6E8E;
-  --ink-text: #173247;
-  --ink-dim: #5D6B78;
-  --ink-accent: #E8553D;
-  --ink-amber: #F2B134;
+  --ink-text: #26313B;
+  --ink-dim: #6E7883;
+  --ink-accent: #D95336;
+  --ink-amber: #E9A93B;
 
   --ink-band: #173247;
   --ink-onband: #F4EBD6;
   --band-edge: rgba(244, 235, 214, 0.32);
 
-  --card-bg: #FAF5E7;
-  --card-shadow: #C6B99B;
+  --card-bg: #FFFEFA;
+  --card-shadow: #E0D5BE;
   --backdrop: rgba(15, 15, 29, 0.55);
   --grain-blend: multiply;
-  --grain-opacity: 0.42;
+  --grain-opacity: 0.07;
   --steps-img: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'112'%20height%3D'8'%3E%3Crect%20x%3D'0'%20width%3D'28'%20height%3D'8'%20fill%3D'%23E8553D'%2F%3E%3Crect%20x%3D'28'%20width%3D'28'%20height%3D'8'%20fill%3D'%23F2B134'%2F%3E%3Crect%20x%3D'56'%20width%3D'28'%20height%3D'8'%20fill%3D'%232F6E8E'%2F%3E%3Crect%20x%3D'84'%20width%3D'28'%20height%3D'8'%20fill%3D'%237FB3C8'%2F%3E%3C%2Fsvg%3E");
 
   --pr-high: #E8553D;
@@ -67,11 +71,11 @@
   color-scheme: dark;
 
   /* 黄昏换色：同一个版，另一套油墨 */
-  --sheet: #1B1B2F;
-  --sheet-hi: #24243B;
-  --sheet-lo: #141420;
+  --sheet: #171923;
+  --sheet-hi: #20222F;
+  --sheet-lo: #12131B;
 
-  --ink-rule: #43325A;
+  --ink-rule: #33364A;
   --ink-sky: #7C3E5F;
   --ink-deep: #D8613F;
   --ink-text: #F2E8D2;
@@ -83,11 +87,11 @@
   --ink-onband: #F6EEDC;
   --band-edge: rgba(246, 238, 220, 0.28);
 
-  --card-bg: #24243B;
-  --card-shadow: #43325A;
+  --card-bg: #20222F;
+  --card-shadow: #33364A;
   --backdrop: rgba(6, 6, 12, 0.72);
   --grain-blend: screen;
-  --grain-opacity: 0.22;
+  --grain-opacity: 0.10;
   --steps-img: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'112'%20height%3D'8'%3E%3Crect%20x%3D'0'%20width%3D'28'%20height%3D'8'%20fill%3D'%23FBE3A6'%2F%3E%3Crect%20x%3D'28'%20width%3D'28'%20height%3D'8'%20fill%3D'%23F4B461'%2F%3E%3Crect%20x%3D'56'%20width%3D'28'%20height%3D'8'%20fill%3D'%23D8613F'%2F%3E%3Crect%20x%3D'84'%20width%3D'28'%20height%3D'8'%20fill%3D'%237C3E5F'%2F%3E%3C%2Fsvg%3E");
 
   --pr-high: #FF6B4A;

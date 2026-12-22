@@ -74,3 +74,29 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* 滚动条：细、圆角、无箭头按钮，不抢画面 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink-dim) 45%, transparent) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink-dim) 45%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink-dim) 70%, transparent);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* 便签编辑区：默认不露滚动条，悬停/聚焦时才浮现 */
+.note__area { scrollbar-width: none; }
+.note__area::-webkit-scrollbar { display: none; }
+.note__area:hover, .note__area:focus { scrollbar-width: thin; }
+.note__area:hover::-webkit-scrollbar, .note__area:focus::-webkit-scrollbar { display: block; }

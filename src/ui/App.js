@@ -4,7 +4,7 @@
  */
 import { createPlanStore } from "../data/planStore.js";
 import { CALENDAR_REFRESH_MS } from "../config.js";
-import { createViewState, resolveTheme, nextTheme } from "../state/viewState.js";
+import { createViewState, resolveTheme } from "../state/viewState.js";
 import { serializeArchive, parseArchive } from "../data/archive.js";
 import { buildDayView, buildSevenDayView } from "../domain/schedule.js";
 import { isValidDateKey, todayKey } from "../domain/datetime.js";
@@ -90,7 +90,7 @@ export function createApp(options) {
     });
     return Object.assign({}, dayView, {
       view: view,
-      theme: resolveTheme(view.theme, prefersDark()),
+      theme: resolveTheme(prefersDark()),
       week: week,
       pendingDelete: pendingDelete,
       persistent: store.isPersistent(),
@@ -107,7 +107,6 @@ export function createApp(options) {
     const caret = noteStore ? captureStickyCaret(doc) : null;
     const ctx = buildContext();
     doc.documentElement.dataset.theme = ctx.theme;
-    doc.documentElement.dataset.themePreference = ctx.view.theme;
     replace(regions.tools, renderTools(ctx));
     replace(regions.band, renderBand(ctx));
     replace(regions.summary, renderSummary(ctx));
@@ -243,10 +242,11 @@ export function createApp(options) {
   const actions = {
     "prev-day": function () { viewState.step(-1); },
     "next-day": function () { viewState.step(1); },
+    "prev-week": function () { viewState.step(-7); },
+    "next-week": function () { viewState.step(7); },
     "today": function () { viewState.today(); },
     "goto-date": function (node) { viewState.setDate(node.dataset.date); },
     "set-filter": function (node) { viewState.setFilter(node.dataset.filter); },
-    "cycle-theme": function () { viewState.setTheme(nextTheme(viewState.getTheme())); },
     "new-plan": function (node) { openDialog(null, node.dataset.date); },
     "edit-plan": function (node) {
       const plan = store.find(node.dataset.id);
@@ -312,8 +312,8 @@ export function createApp(options) {
     const tag = target && target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "ArrowLeft") { event.preventDefault(); viewState.step(-1); }
-    else if (event.key === "ArrowRight") { event.preventDefault(); viewState.step(1); }
+    if (event.key === "ArrowLeft") { event.preventDefault(); viewState.step(event.shiftKey ? -7 : -1); }
+    else if (event.key === "ArrowRight") { event.preventDefault(); viewState.step(event.shiftKey ? 7 : 1); }
     else if (event.key === "t" || event.key === "T") { viewState.today(); }
     else if (event.key === "n" || event.key === "N") { event.preventDefault(); openDialog(null); }
   }
@@ -327,7 +327,7 @@ export function createApp(options) {
       ? win.matchMedia("(prefers-color-scheme: dark)")
       : null;
     if (media) {
-      const onMediaChange = function () { if (viewState.getTheme() === "auto") render(); };
+      const onMediaChange = function () { render(); };
       if (typeof media.addEventListener === "function") media.addEventListener("change", onMediaChange);
       else if (typeof media.addListener === "function") media.addListener(onMediaChange);
     }

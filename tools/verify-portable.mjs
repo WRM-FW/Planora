@@ -137,12 +137,9 @@ try {
   const keys = await evaluate("Object.keys(localStorage).join(',')");
   check("localStorage 键名为 planora/*", String(keys).indexOf("planora/plans/v1") >= 0, keys);
 
-  // 主题切换 + 筛选（顺带确认交互没坏）
-  const themeBefore = await evaluate("document.documentElement.dataset.themePreference");
-  await evaluate("(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /油墨|跟随系统/.test(x.textContent)})[0];if(b)b.click();return 1})()");
-  await sleep(300);
-  const themeAfter = await evaluate("document.documentElement.dataset.themePreference + '/' + document.documentElement.dataset.theme");
-  check("主题切换生效", String(themeAfter).indexOf(String(themeBefore)) !== 0, themeBefore + " -> " + themeAfter);
+  // 主题跟随系统、无手动切换按钮 + 筛选（顺带确认交互没坏）
+  const themeState = await evaluate("(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /油墨|跟随系统/.test(x.textContent)});return b.length + '/' + document.documentElement.dataset.theme})()");
+  check("无主题切换按钮，主题跟随系统", /^0\/(day|night)$/.test(String(themeState)), themeState);
   const filter = await evaluate("(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /^已完成/.test(x.textContent.trim())})[0];if(!b)return 'no-filter:'+[].map.call(document.querySelectorAll('#band button'),function(x){return x.textContent.trim()}).join(',');b.click();return 'clicked:'+b.textContent.trim()})()");
   await sleep(300);
   const ledger3 = await evaluate("document.querySelector('#ledger').innerText.replace(/\\n/g,' / ')");

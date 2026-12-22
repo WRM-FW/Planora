@@ -5,7 +5,7 @@
 
 export const APP_NAME = "Planora";
 export const APP_NAME_LATIN = "PLANORA";
-export const APP_VERSION = "1.3.0";
+export const APP_VERSION = "1.4.0";
 
 /** localStorage 键。数据与视图偏好分开存，清视图不会丢数据。 */
 export const DATA_KEY = "planora/plans/v1";
@@ -86,9 +86,6 @@ export const FILTERS = [
 ];
 export const FILTER_IDS = FILTERS.map(function (f) { return f.id; });
 
-/** 主题：auto 跟随系统，day/night 是同一套几何的两种油墨（丝印的「换色再印」）。 */
-export const THEMES = ["auto", "day", "night"];
-export const THEME_LABEL = { auto: "跟随系统", day: "日间油墨", night: "夜间油墨" };
 
 /** 一天时间轴默认显示 06:00–22:00，有计划越界时自动扩边。 */
 export const DEFAULT_WINDOW = { startHour: 6, endHour: 22 };
