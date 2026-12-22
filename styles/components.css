@@ -300,8 +300,8 @@
 }
 .week__day:last-child { border-bottom: 0; }
 .week__day.is-pastday { opacity: 0.66; }
-/* 焦点日整行红框+淡底，和深色日期块是一套高亮，一起移动；
-   今天只保留红色「今天」字样，不再单独画框。 */
+/* 深色日期块和红框是一套高亮，一起跟焦点日走；
+   今天只保留红色「今天」字样与日期数字，不单独画框。 */
 .week__day.is-anchor {
   background: color-mix(in srgb, var(--ink-accent) 6%, var(--card-bg));
   box-shadow: inset 0 0 0 1px var(--ink-accent);
@@ -329,8 +329,8 @@
 .week__rel { font-size: 13px; font-weight: 600; letter-spacing: 0.1em; }
 .week__day.is-today .week__rel,
 .week__day.is-today .week__daynum { color: var(--ink-accent); }
+.week__day.is-anchor .week__rel,
 .week__day.is-anchor .week__daynum { color: inherit; }
-.week__day.is-anchor .week__rel { color: inherit; }
 .week__daynum {
   font-family: var(--font-display);
   font-size: 24px;

@@ -5,7 +5,7 @@
 
 export const APP_NAME = "Planora";
 export const APP_NAME_LATIN = "PLANORA";
-export const APP_VERSION = "1.4.3";
+export const APP_VERSION = "1.4.4";
 
 /** localStorage 键。数据与视图偏好分开存，清视图不会丢数据。 */
 export const DATA_KEY = "planora/plans/v1";
