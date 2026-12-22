@@ -81,7 +81,7 @@
 /* 工作区：左边时间安排，右边计划清单 */
 .workspace {
   display: grid;
-  grid-template-columns: 352px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
   margin-top: 16px;
@@ -113,8 +113,6 @@
 
 @media (max-width: 1080px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
-  .panel--rail { position: static; }
-  .tl__scroll { max-height: none; }
 }
 
 @media (max-width: 900px) {

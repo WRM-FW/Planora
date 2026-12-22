@@ -29,7 +29,7 @@ test("src 下每个模块都能被导入，且至少导出一个符号（顺带�
 test("入口组合根引用的区域与 index.html 一致", async function () {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(join(here, "..", "index.html"), "utf8");
-  ["tools", "band", "summary", "week", "rail", "ledger", "colophon", "dialog-root"].forEach(function (id) {
+  ["tools", "band", "summary", "week", "ledger", "colophon", "dialog-root"].forEach(function (id) {
     assert.equal(html.includes('id="' + id + '"'), true, "index.html 缺少 #" + id);
   });
 });

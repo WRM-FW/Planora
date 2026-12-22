@@ -12,7 +12,6 @@ import { captureFocusKey, replace, restoreFocus } from "./dom.js";
 import { renderTools } from "./views/tools.js";
 import { renderBand } from "./views/band.js";
 import { renderSummary } from "./views/summary.js";
-import { renderTimeline } from "./views/timeline.js";
 import { renderLedger } from "./views/planList.js";
 import { renderWeek } from "./views/weekList.js";
 import { renderColophon } from "./views/colophon.js";
@@ -22,7 +21,7 @@ import { createWasteDialog } from "./views/wasteDialog.js";
 import { createCalendarDialog } from "./views/calendarDialog.js";
 import { inkFor } from "../domain/note.js";
 
-const REGION_IDS = ["tools", "band", "summary", "week", "rail", "ledger", "colophon", "sticky"];
+const REGION_IDS = ["tools", "band", "summary", "week", "ledger", "colophon", "sticky"];
 const NOTICE_MS = 6000;
 
 export function createApp(options) {
@@ -111,7 +110,6 @@ export function createApp(options) {
     replace(regions.band, renderBand(ctx));
     replace(regions.summary, renderSummary(ctx));
     replace(regions.week, renderWeek(ctx));
-    replace(regions.rail, renderTimeline(ctx));
     replace(regions.ledger, renderLedger(ctx));
     replace(regions.colophon, renderColophon(ctx));
     if (noteStore) replace(regions.sticky, renderSticky(ctx));

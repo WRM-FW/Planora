@@ -9,7 +9,10 @@ import { el, icon } from "../dom.js";
 
 function dayHead(day) {
   const label = day.relativeLabel || weekdayLabel(day.dateKey);
-  const count = day.stats.total ? day.stats.done + "/" + day.stats.total : "空";
+  // 计数口径：有自建计划显示完成数；只有日历事件显示事件数；都没有才是「空」。
+  const count = day.stats.total
+    ? day.stats.done + "/" + day.stats.total
+    : (day.events.length ? "事件 " + day.events.length : "空");
   return el("button", {
     class: "week__head",
     attrs: {
@@ -86,10 +89,8 @@ function eventRow(item) {
   if (plan.location) meta.push(plan.location);
   return el("li", {
     class: classes.join(" "),
-    attrs: { style: "--ev-color:" + (plan.calendarColor || "var(--ink-sky)") }
+    attrs: { style: "--ev-color:" + (plan.calendarColor || "var(--ink-sky)"), title: "来自外部日历（只读）" }
   }, [
-    el("span", { class: "week__eventmark", attrs: { "aria-hidden": "true", title: "来自外部日历" } },
-      [icon("clock", { size: 12 })]),
     el("div", { class: "week__main week__main--readonly" }, [
       el("span", { class: "week__title", text: plan.title }),
       el("span", { class: "week__time", text: plan.start + " – " + plan.end + (meta.length ? " · " + meta.join(" · ") : "") })
