@@ -1,6 +1,6 @@
 # Planora · 每日计划
 
-当前版本 **1.4.2**。Windows 绿色免安装的个人日程工具：双击 `Planora.exe` 打开独立窗口（WebView2），数据存在程序目录的 JSON 文件里，不依赖浏览器、不上云。零 npm 依赖，原生 ES Modules。
+当前版本 **1.4.3**。Windows 绿色免安装的个人日程工具：双击 `Planora.exe` 打开独立窗口（WebView2），数据存在程序目录的 JSON 文件里，不依赖浏览器、不上云。零 npm 依赖，原生 ES Modules。
 
 ## 功能
 
@@ -19,7 +19,7 @@
 发布包结构：
 
 ```text
-planora_1.4.2/
+planora_1.4.3/
 ├── Planora.exe          # 主程序
 ├── 一键启动.bat
 ├── Planora.html         # 单文件版（浏览器打开也能用）
