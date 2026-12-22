@@ -191,7 +191,7 @@ test("buildSevenDayView 启动窗口是昨天、当天与未来 5 天，共 7 �
   assert.equal(week.stats.total, 0);
 });
 
-test("buildSevenDayView 跨月跨年窗口不断档，换焦点日整窗平移", function () {
+test("buildSevenDayView 跨月跨年窗口不断档，焦点日与窗口锚点分离", function () {
   const now = new Date(2026, 11, 21, 18, 0);
   const week = buildSevenDayView({ plans: [], anchorDateKey: "2027-01-01", now: now });
   assert.deepEqual(week.days.map(function (d) { return d.dateKey; }), [
@@ -200,6 +200,14 @@ test("buildSevenDayView 跨月跨年窗口不断档，换焦点日整窗平移",
   ]);
   assert.equal(week.days[1].isAnchor, true);
   assert.equal(week.days.some(function (d) { return d.isToday; }), false);
+  // 焦点日不在锚点上时，isAnchor 跟焦点走，窗口日期不变
+  const focused = buildSevenDayView({
+    plans: [], anchorDateKey: "2027-01-01", focusDateKey: "2027-01-05", now: now
+  });
+  assert.deepEqual(focused.days.map(function (d) { return d.dateKey; }),
+    week.days.map(function (d) { return d.dateKey; }));
+  assert.equal(focused.days[5].isAnchor, true);
+  assert.equal(focused.days[1].isAnchor, false);
 });
 
 test("buildSevenDayView 逐日归位：单次计划、每天重复与逐日完成状态", function () {

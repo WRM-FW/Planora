@@ -200,20 +200,22 @@ export function buildDayView(input) {
 }
 
 /**
- * 7 天总览视图模型：焦点日往前 OVERVIEW_DAYS_BEFORE 天、往后 OVERVIEW_DAYS_AFTER 天。
- * 启动时焦点日就是今天，所以一打开直接看到昨天、当天与未来 5 天的全部日程，
- * 不用逐天点。换焦点日（←/→/跳转）整个窗口跟着平移，焦点日始终在第 2 列。
+ * 7 天总览视图模型：窗口锚点往前 OVERVIEW_DAYS_BEFORE 天、往后 OVERVIEW_DAYS_AFTER 天。
+ * 启动时锚点就是今天，所以一打开直接看到昨天、当天与未来 5 天的全部日程。
+ * 焦点日与窗口分离：点日期只切焦点日（isAnchor 标记），窗口不动；
+ * 只有 << / >> 平移窗口。
  *
  * 逐日复用 buildDayView：排序、筛选、「现在/已过」标记、统计口径与单日视图完全一致；
  * 外部事件同样只读混排、不进完成统计，「已完成」筛选下不出现。
- * @param {{plans: Array, anchorDateKey?: string, filter?: string, now?: Date,
- *          eventsForDate?: function(string): Array}} input
+ * @param {{plans: Array, anchorDateKey?: string, focusDateKey?: string, filter?: string,
+ *          now?: Date, eventsForDate?: function(string): Array}} input
  */
 export function buildSevenDayView(input) {
   const src = input || {};
   const plans = src.plans || [];
   const now = src.now || new Date();
   const anchorDateKey = src.anchorDateKey || todayKey(now);
+  const focusDateKey = src.focusDateKey || anchorDateKey;
   const filter = src.filter || "all";
   const today = todayKey(now);
   const eventsForDate = typeof src.eventsForDate === "function"
@@ -239,7 +241,7 @@ export function buildSevenDayView(input) {
       offset: offset,
       relativeLabel: relativeDayLabel(dateKey, today),
       isToday: dateKey === today,
-      isAnchor: offset === 0,
+      isAnchor: dateKey === focusDateKey,
       isPastDay: diffDays(dateKey, today) < 0,
       items: items,
       visible: day.visible,

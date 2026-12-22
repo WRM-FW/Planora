@@ -83,9 +83,11 @@ export function createApp(options) {
     const dayView = buildDayView({
       plans: plans, events: eventsForDate(view.date), dateKey: view.date, filter: view.filter, now: now
     });
-    // 启动时 view.date 就是今天，总览即昨天、当天与未来 5 天；换焦点日窗口跟着平移。
+    // 启动时窗口锚点就是今天，总览即昨天、当天与未来 5 天；
+    // 点日期只切焦点日，窗口不动，只有 << / >> 平移窗口。
     const week = buildSevenDayView({
-      plans: plans, anchorDateKey: view.date, filter: view.filter, now: now, eventsForDate: eventsForDate
+      plans: plans, anchorDateKey: view.window, focusDateKey: view.date,
+      filter: view.filter, now: now, eventsForDate: eventsForDate
     });
     return Object.assign({}, dayView, {
       view: view,
@@ -240,8 +242,8 @@ export function createApp(options) {
   const actions = {
     "prev-day": function () { viewState.step(-1); },
     "next-day": function () { viewState.step(1); },
-    "prev-week": function () { viewState.step(-7); },
-    "next-week": function () { viewState.step(7); },
+    "prev-week": function () { viewState.stepWeek(-7); },
+    "next-week": function () { viewState.stepWeek(7); },
     "today": function () { viewState.today(); },
     "goto-date": function (node) { viewState.setDate(node.dataset.date); },
     "set-filter": function (node) { viewState.setFilter(node.dataset.filter); },
@@ -310,8 +312,8 @@ export function createApp(options) {
     const tag = target && target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "ArrowLeft") { event.preventDefault(); viewState.step(event.shiftKey ? -7 : -1); }
-    else if (event.key === "ArrowRight") { event.preventDefault(); viewState.step(event.shiftKey ? 7 : 1); }
+    if (event.key === "ArrowLeft") { event.preventDefault(); event.shiftKey ? viewState.stepWeek(-7) : viewState.step(-1); }
+    else if (event.key === "ArrowRight") { event.preventDefault(); event.shiftKey ? viewState.stepWeek(7) : viewState.step(1); }
     else if (event.key === "t" || event.key === "T") { viewState.today(); }
     else if (event.key === "n" || event.key === "N") { event.preventDefault(); openDialog(null); }
   }

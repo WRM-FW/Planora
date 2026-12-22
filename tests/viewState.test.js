@@ -12,7 +12,7 @@ function make(storage) {
 
 test("默认从今天开始，筛选用全部", function () {
   const view = make(createMemoryStorage()).get();
-  assert.deepEqual(view, { date: "2026-10-08", filter: "all" });
+  assert.deepEqual(view, { date: "2026-10-08", window: "2026-10-08", filter: "all" });
 });
 
 test("筛选会记住，日期每次都回到今天", function () {
@@ -57,4 +57,24 @@ test("存档里的脏偏好会被忽略", function () {
 test("resolveTheme 直接跟随系统深浅", function () {
   assert.equal(resolveTheme(true), "night");
   assert.equal(resolveTheme(false), "day");
+});
+
+test("点窗口内的日期只切焦点日，窗口不动；<< >> 才平移窗口", function () {
+  const view = make(createMemoryStorage()); // 今天 2026-10-08，窗口 10-07..10-13
+  view.setDate("2026-10-12");
+  assert.equal(view.getDate(), "2026-10-12");
+  assert.equal(view.getWindow(), "2026-10-08", "窗口内点日期不许移窗");
+  view.step(1); // 10-13 还在窗口内
+  assert.equal(view.getWindow(), "2026-10-08");
+  view.step(1); // 10-14 跑出窗口，窗口跟过去
+  assert.equal(view.getDate(), "2026-10-14");
+  assert.equal(view.getWindow(), "2026-10-14");
+  view.stepWeek(7); // >> 整窗平移，焦点跟着走
+  assert.equal(view.getWindow(), "2026-10-21");
+  assert.equal(view.getDate(), "2026-10-21");
+  view.stepWeek(-7);
+  assert.equal(view.getWindow(), "2026-10-14");
+  view.today(); // 回到今天，焦点与窗口一起复位
+  assert.equal(view.getDate(), "2026-10-08");
+  assert.equal(view.getWindow(), "2026-10-08");
 });
